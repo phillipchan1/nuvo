@@ -158,8 +158,9 @@ export function draftFromCapture(
       initiative_id: home.initiative_id,
       domain_id: home.domain_id,
       sort_order: ctx.sortOrder,
-      // Filed work with no day rests in its home's backlog, not in triage.
-      status: !doDate && filed ? "backlog" : undefined,
+      // Filed work with no day rests in its home's backlog, not in triage — but
+      // a `#domain` tag alone is not a home (D-260): it stays in the Inbox.
+      status: !doDate && (home.project_id || home.initiative_id) ? "backlog" : undefined,
     },
   };
 }

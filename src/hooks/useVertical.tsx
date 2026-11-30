@@ -1288,7 +1288,8 @@ export function VerticalProvider({ children }: { children: ReactNode }) {
       },
 
       routeTask: (id, dest) => {
-        const patch: Partial<Task> = { status: "backlog" };
+        const row = (tasksQ.data ?? []).find((x) => x.id === id);
+        const patch: Partial<Task> = {};
         if ("projectId" in dest) {
           patch.project_id = dest.projectId ?? null;
           const p = dest.projectId ? data.projects.find((x) => x.id === dest.projectId) : null;
@@ -1301,6 +1302,18 @@ export function VerticalProvider({ children }: { children: ReactNode }) {
           if (i) patch.domain_id = i.domainId;
         }
         if ("domainId" in dest) patch.domain_id = dest.domainId ?? null;
+        // Routing processes a capture only when it lands somewhere a list shows
+        // it — a project, an initiative, the week. A domain alone is a tag, not
+        // a home (D-260): a dated row stays planned, an undated one rests per
+        // the kernel rule.
+        if (!row?.do_date || row.status === "inbox") {
+          patch.status = restingStatus({
+            do_date: null,
+            project_id: "project_id" in patch ? patch.project_id ?? null : row?.project_id ?? null,
+            initiative_id: "initiative_id" in patch ? patch.initiative_id ?? null : row?.initiative_id ?? null,
+            sprint_id: dest.toWeek ? "week" : row?.sprint_id ?? null,
+          });
+        }
         if (dest.toWeek) {
           void ensureSprint().then((sprint) => void patchTaskRow(id, { ...patch, sprint_id: sprint.id }));
         } else {
@@ -1313,7 +1326,12 @@ export function VerticalProvider({ children }: { children: ReactNode }) {
         void patchTaskRow(id, { status: "planned", do_date: dateISO, start_time: null });
       },
       unplanTask: (id) => {
-        void patchTaskRow(id, { status: "backlog", do_date: null, start_time: null });
+        const row = (tasksQ.data ?? []).find((x) => x.id === id);
+        void patchTaskRow(id, {
+          status: row ? restingStatus({ ...row, do_date: null }) : "backlog",
+          do_date: null,
+          start_time: null,
+        });
       },
 
 

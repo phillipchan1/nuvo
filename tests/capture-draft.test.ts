@@ -46,6 +46,12 @@ describe("draftFromCapture — one meaning for a typed line", () => {
     expect(a.input).toMatchObject({ project_id: "P1", initiative_id: "I1", domain_id: "D1", status: "backlog", duration_minutes: 45 });
   });
 
+  it("a domain alone is a tag, not a home — undated work stays in the Inbox (D-260)", () => {
+    const a = draft("renew badge", { domainId: "D1" });
+    if (a?.kind !== "task") throw new Error("expected a task");
+    expect(a.input).toMatchObject({ domain_id: "D1", project_id: null, status: undefined });
+  });
+
   it("a typed @home beats the host's home", () => {
     const a = draft("order tiles @home-reno", { projectId: "P1" });
     if (a?.kind !== "task") throw new Error("expected a task");

@@ -135,9 +135,11 @@ describe("bulk Clear the date / No project", () => {
     expect(clearDatePatch(t({ status: "done" }))).not.toHaveProperty("status");
   });
 
-  it("an unfiled backlog row goes to the Inbox, or stays in its domain's backlog", () => {
+  it("an unfiled backlog row goes to the Inbox — a domain tag alone is not a home (D-260)", () => {
     expect(unfilePatch(t({ status: "backlog", do_date: null, project_id: "p" }))).toMatchObject({ project_id: null, status: "inbox" });
-    expect(unfilePatch(t({ status: "backlog", do_date: null, project_id: "p", domain_id: "d" }))).not.toHaveProperty("status");
+    expect(unfilePatch(t({ status: "backlog", do_date: null, project_id: "p", domain_id: "d" }))).toMatchObject({ status: "inbox" });
+    // the week is still a home
+    expect(unfilePatch(t({ status: "backlog", do_date: null, project_id: "p", sprint_id: "s" }))).not.toHaveProperty("status");
     // a planned row keeps its day
     expect(unfilePatch(t({ status: "planned", project_id: "p" }))).not.toHaveProperty("status");
   });

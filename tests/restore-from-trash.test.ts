@@ -49,10 +49,10 @@ describe("restoreFromTrashPatch", () => {
     expect(face).toBe("today");
   });
 
-  it("treats a domain tag as a home the same way restingStatus does", () => {
+  it("does not treat a domain tag alone as a home (D-260) — it restores to the Inbox", () => {
     const { patch, face } = restoreFromTrashPatch(row({ domain_id: "dom-1" }));
-    expect(patch.status).toBe("backlog");
-    expect(face).toBe("today");
+    expect(patch.status).toBe("inbox");
+    expect(face).toBe("inbox");
   });
 
   it("clears a leftover completion stamp so a restored row is not still finished", () => {

@@ -83,6 +83,7 @@ zero-import module beside it (e.g. `_shared/conferencing.ts`) and is cited inlin
 | What has no week yet | `needsASprint` *(code drift, D-007)* | deck pool "Needs a week" | `context.needsASprint` |
 | Bring a project into the week | `bringIntoWeekPatch` | `SundayRitual.bringIn`, `MobilePlanWeek.bringIn`, deck drop (`sprintSpanFor`) | `create_priority` |
 | Take a project off the week | `takeOffWeekPatch` | **`useDeferProject.takeOff`** — the only caller; every surface goes through it (D-150) | `delete_priority` |
+| Where an undated task rests (a domain tag is not a home, D-260) | `restingTaskStatus` | `restingStatus` (`lib/types`) → un-date, un-complete, restore, route, un-file · `captureDraft` | `createTask` · `create_task` · `restore_task` |
 | What a deferral clears off the calendar | `clearProjectTime` / `clearSlotTime` / `deferralClearRange` / `releasedTaskPatch` | `useDeferProject` (apply + one undo) · `lib/projectTime` (the cost, in words) · `DeferPanel` | `delete_priority` → `clearProjectTimeAhead` |
 | It doesn't fit the week | `spanAnotherWeekPatch` / `pushToNextWeekPatch` (the latter only via `useDeferProject.pushOut`, D-150) | **`RemedyPanel`** — one shell shared by the Sunday Projects step and each Week's Plan row (D-039, extended mid-week by D-060) | — |
 | Where a placement lands | `weekSpanFor` | `sprintSpanFor` (deck drag, sprint picker) | `create_priority` |

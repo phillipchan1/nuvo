@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reachToCrown } from "../../lib/motion";
 import type { Label, Task } from "../../lib/types";
-import { DEFAULT_DURATION_MINUTES, DURATION_PRESETS, ruleOf } from "../../lib/types";
+import { DEFAULT_DURATION_MINUTES, DURATION_PRESETS, restingStatus, ruleOf } from "../../lib/types";
 import { useScheduledTasks, type useTaskMutations } from "../../hooks/useTasks";
 import { useSlotTasks, useSlots, type useSlotMutations } from "../../hooks/useSlots";
 import type { useVertical } from "../../hooks/useVertical";
@@ -224,10 +224,11 @@ export default function MobileTaskSheet({
       initiative_id: p?.initiativeId ?? null,
       domain_id: p?.domainId ?? task.domain_id,
       // filing an inbox capture processes it; un-filing a dateless backlog
-      // task with no other parent sends it back to the inbox (never limbo)
+      // task sends it wherever it now rests — a domain tag alone is not a
+      // home, so that's the inbox unless it's on the week (never limbo, D-260)
       ...(task.status === "inbox" && p ? { status: "backlog" as const } : {}),
-      ...(!p && task.status === "backlog" && !task.domain_id && !task.do_date
-        ? { status: "inbox" as const }
+      ...(!p && task.status === "backlog" && !task.do_date
+        ? { status: restingStatus({ ...task, project_id: null, initiative_id: null }) }
         : {}),
     });
   };

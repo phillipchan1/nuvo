@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from "react";
 import { addDays, format, nextSaturday } from "date-fns";
-import type { Task } from "../../lib/types";
+import { restingStatus, type Task } from "../../lib/types";
 import { parseCapture, routeKey } from "../../lib/nlp";
 import { fmtDayLabel, fmtDayTime, nextWeekISO, sameClockOn, toDateISO, todayISO, tomorrowISO } from "../../lib/dates";
 import type { useTaskMutations } from "../../hooks/useTasks";
@@ -185,7 +185,16 @@ export function TaskMoveMenu({
               if (h.kind === "initiative") {
                 return { project_id: null, initiative_id: h.id, domain_id: env.homeOfInitiative(h.id)?.domainId ?? null, ...resting };
               }
-              return { project_id: null, initiative_id: null, domain_id: h.id, ...resting };
+              // A domain tag alone is not a home (D-260): the task keeps the
+              // status it had, or the inbox if it was a homeless backlog row.
+              return {
+                project_id: null,
+                initiative_id: null,
+                domain_id: h.id,
+                ...(t.status === "backlog" && !t.do_date
+                  ? { status: restingStatus({ ...t, project_id: null, initiative_id: null }) }
+                  : {}),
+              };
             },
             `${noun(targets)} → ${h.name}`,
           ),

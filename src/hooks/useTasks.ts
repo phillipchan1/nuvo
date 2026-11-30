@@ -1060,9 +1060,8 @@ export function useTaskMutations() {
      *  project slotted to a different week entirely).
      *
      *  A domain tag is deliberately NOT a home: an SCE-tagged capture is still
-     *  unsorted. Note restingStatus() disagrees — it counts domain/sprint as
-     *  parented ("parked on a domain = someday"). That older model hasn't been
-     *  reconciled, so don't swap this for restingStatus() without settling it. */
+     *  unsorted. restingStatus() now agrees (D-260) — it once counted a domain as
+     *  "parked = someday", and a domain-only task with no date showed in no list. */
     backToInbox: (t: Task, opts?: UndoOpts) =>
       track("backToInbox", t, placeSnap(t), {
           status: t.project_id ? "backlog" : "inbox",
@@ -1074,7 +1073,7 @@ export function useTaskMutations() {
 
     /** Reverse of backToInbox: file an inbox task back under its project/initiative/domain. */
     fileToProject: (t: Task, opts?: UndoOpts) =>
-      track("fileToProject", t, { status: t.status }, { status: "backlog" },
+      track("fileToProject", t, { status: t.status }, { status: restingStatus({ ...t, do_date: null }) },
       opts),
 
     /** An over-planned day degrades into the week pool, not into guilt-rolling:

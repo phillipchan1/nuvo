@@ -33,6 +33,7 @@ import {
   clearProjectTime,
   deferralClearRange,
   releasedTaskPatch,
+  restingTaskStatus,
   toRowPatch,
   worksThisWeek,
   dayMs,
@@ -2089,7 +2090,6 @@ export async function executeTool(
         if (init?.domain_id) domainId = init.domain_id;
       }
 
-      const parented = Boolean(projectId || initiativeId || domainId);
 
       // Convert local LA time to UTC if the LLM passed "YYYY-MM-DDTHH:MM" format.
       const startTime =
@@ -2099,7 +2099,8 @@ export async function executeTool(
 
       // A task with a scheduled date/time is always "planned" — never backlog —
       // so it surfaces in Today and the calendar regardless of parent assignment.
-      const status = doDate ? "planned" : parented ? "backlog" : "inbox";
+      // A domain tag alone is not a home (D-260) — the kernel decides.
+      const status = restingTaskStatus({ do_date: doDate, project_id: projectId, initiative_id: initiativeId });
       const dur =
         startTime != null ? (duration ?? DEFAULT_DURATION) : (duration ?? null);
 
@@ -2135,7 +2136,7 @@ export async function executeTool(
         ? `scheduled for ${fmtZonedTime(startTime, tz)}`
         : doDate
           ? `planned for ${doDate}`
-          : parented
+          : status === "backlog"
             ? "added to project backlog"
             : "added to inbox";
       return {
@@ -3912,9 +3913,7 @@ export async function executeTool(
       // the same rule the UI's Restore uses (`restoreFromTrashPatch` in
       // lib/types.ts). A task deleted three weeks ago must not come back dated
       // to a day that passed, so the schedule fields clear with the trash stamp.
-      const resting = before.project_id || before.initiative_id || before.domain_id || before.sprint_id
-        ? "backlog"
-        : "inbox";
+      const resting = restingTaskStatus({ ...before, do_date: null });
       const { error } = await admin
         .from("tasks")
         .update({
