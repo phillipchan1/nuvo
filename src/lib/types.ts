@@ -7,6 +7,7 @@ import type {
   ReminderTargetKind,
 } from "../../supabase/functions/_shared/reminderRules.ts";
 import type { SavedView } from "../../supabase/functions/_shared/taskQuery.ts";
+import { restingTaskStatus } from "../../supabase/functions/_shared/planningRules.ts";
 
 // inbox = raw capture · backlog = processed, deliberately undated (never in
 // inbox, never on Today, never rolls) · planned = dated · done/trashed.
@@ -171,17 +172,15 @@ export function ruleOf(r: Recurrence): RecurrenceRule {
 }
 
 /**
- * Where a not-done, not-trashed task rests when it loses its date: dated →
- * planned; parented or week-committed → backlog (processed); else → inbox.
- * The single source of truth for the status state machine — every mutation
- * that un-dates or un-completes a task goes through this.
+ * Where a not-done, not-trashed task rests when it loses its date — the
+ * kernel's `restingTaskStatus` (D-260): dated → planned; under a project or
+ * initiative, or week-committed → backlog; else → inbox. A domain tag alone is
+ * NOT a home. Every mutation that un-dates or un-completes a task goes through this.
  */
 export function restingStatus(
-  t: Pick<Task, "do_date" | "project_id" | "initiative_id" | "domain_id" | "sprint_id">,
+  t: Pick<Task, "do_date" | "project_id" | "initiative_id" | "sprint_id">,
 ): TaskStatus {
-  if (t.do_date) return "planned";
-  if (t.project_id || t.initiative_id || t.domain_id || t.sprint_id) return "backlog";
-  return "inbox";
+  return restingTaskStatus(t);
 }
 
 /**

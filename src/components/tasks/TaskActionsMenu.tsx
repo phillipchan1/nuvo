@@ -404,7 +404,7 @@ export default function TaskActionsMenu({
           action: () => { unschedule([task]); onClose(); },
         }]
       : []),
-    ...(task.status === "inbox" && (task.project_id || task.initiative_id || task.domain_id)
+    ...(task.status === "inbox" && (task.project_id || task.initiative_id)
       ? [{ kind: "action" as const, label: "File to project", icon: "folder" as const, action: () => { mutations.fileToProject(task); onClose(); } }]
       : []),
     {

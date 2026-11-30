@@ -534,6 +534,23 @@ export function clearSlotTime(slot: Pick<TimedSlot, "id" | "recurring">, tasks: 
   };
 }
 
+/** Where an open task rests when it has no day (D-260): dated → planned; under a
+ *  project or initiative, or committed to a week → backlog; anything else → the
+ *  Inbox. **A domain tag alone is not a home** — a task with only a domain and no
+ *  date showed in no list (not the Inbox, not a day, not the week), so a cleared
+ *  date or a `#domain` capture made work vanish. Every write that un-dates,
+ *  un-completes, restores or creates a task decides its status here. */
+export function restingTaskStatus(t: {
+  do_date?: string | null;
+  project_id?: string | null;
+  initiative_id?: string | null;
+  sprint_id?: string | null;
+}): "planned" | "backlog" | "inbox" {
+  if (t.do_date) return "planned";
+  if (t.project_id || t.initiative_id || t.sprint_id) return "backlog";
+  return "inbox";
+}
+
 /** Where released work rests, in row shape (both runtimes write `tasks` rows).
  *  Work with a project goes back to that project; a capture that was only
  *  riding the block goes back to the inbox — the same rule as `backToInbox`. */

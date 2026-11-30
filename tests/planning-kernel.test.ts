@@ -382,6 +382,7 @@ const OWNED_RULES = [
   "clearSlotTime",
   "deferralClearRange",
   "releasedTaskPatch",
+  "restingTaskStatus",
   "weekSignificance",
   "ladderedProjectIds",
   "doneTaskSignificance",

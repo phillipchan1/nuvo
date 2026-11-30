@@ -10183,9 +10183,40 @@ scroll, dial → the Get ready sheet). Typecheck and `npm run build` green; `npm
 the 18 that fail on master too (`maintenance`, `guard-public-ci`, agent workers, sync). Not run:
 `npm run perf`.*
 
+**D-260 · 2026-11-29 · A domain tag is not a home — an undated task with only a domain rests in the Inbox.**
+*(Reverses the "parked on a domain = someday" reading of `restingStatus`.)*
+A task with a domain and no project lost its date ("No date" in the popover) and went to
+`status = backlog`. Nothing lists that: the Inbox is `status = inbox`, the day lists need a
+date, the week needs a sprint, and the only place it surfaced was the Domain page's loose
+tasks — where nobody looks for a task they just un-dated. A real one ("Submit PDP and Peer
+Feedback", tagged SCE, carried 2d) vanished from the operator's view mid-week. The code had
+already said this: `backToInbox` treated a domain as a tag ("an SCE-tagged capture is still
+unsorted") while `restingStatus` treated it as a home, with a comment saying the two hadn't
+been reconciled. A `#domain` capture with no date and a chat-created domain-only task took the
+same path.
+
+→ **One rule in the kernel**, `restingTaskStatus` (`_shared/planningRules.ts`), used by both
+runtimes: dated → `planned`; under a project, an initiative, or the week → `backlog`; anything
+else → `inbox`. A domain tag alone is not a home. Every un-date, un-complete, restore, route,
+un-file and create goes through it (popover/phone sheet date clear and un-file, the Move-to
+menu, `routeTask`, `unplanTask`, `fileToProject`, capture drafts, the agent's `create_task` and
+`restore_task`). "File it" is offered only when there's a project or initiative to file to.
+Existing domain-only, undated, off-week backlog rows were moved back to the Inbox once.
+
+**Anchor.** Closes the regression in **A1** (*What am I forgetting?* — "inbox = one place,
+nothing lost"), which was scored ✅ while it was answering wrongly. Strains **P10** in the
+other direction from usual: it removes a pool (domain backlog as a parking place) rather than
+adding one. What it gives up: a deliberate "park this on SCE, someday" now sits in the Inbox
+until it gets a project or a week; a domain-only parking place would need a list that shows it
+first. Four no's: no new pool or name; works on messy data (P7) — that's the point; not one
+account's quirk (P16), any user who clears a date on a tagged task hits it.
+*Status: built and tested (`tests/resting-status.test.ts`, capture and restore cases). Typecheck
+green. Agent half changes `create_task` status for domain-only tasks — not yet run through
+`npm run eval:gate`.*
+
 ---
 
-**D-260 · 2026-11-25 · Reminders reach the native apps: real OS notifications on the Mac, APNs
+**D-261 · 2026-11-25 · Reminders reach the native apps: real OS notifications on the Mac, APNs
 on the iPhone.**
 
 D-105 allowed push with consent and built it — but only as Web Push, which needs a service

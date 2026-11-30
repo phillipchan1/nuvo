@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { Draggable } from "@fullcalendar/interaction";
 import { format } from "date-fns";
 import type { AttendeeStatus, CalendarAccount, ExternalEvent, GoogleAttendee, Label, Recurrence, RecurrenceScope, Slot, Task } from "../lib/types";
-import { DEFAULT_DURATION_MINUTES, DURATION_PRESETS, ruleOf } from "../lib/types";
+import { DEFAULT_DURATION_MINUTES, DURATION_PRESETS, restingStatus, ruleOf } from "../lib/types";
 import { CALENDAR_OFFLINE_NOTE, providerLabel, writableCalendarTargets, type CreateTarget, type MoveTargetGroup } from "../lib/calendarWrite";
 import { CalendarTargetList, useCreateTargets } from "./calendar/EventCalendarPicker";
 import { conferenceName, joinUrl } from "../../supabase/functions/_shared/conferencing.ts";
@@ -353,10 +353,11 @@ export function TaskPopover({
       initiative_id: p?.initiativeId ?? null,
       domain_id: p?.domainId ?? task.domain_id,
       // filing an inbox capture processes it; un-filing a dateless backlog
-      // task with no other parent sends it back to the inbox (never limbo)
+      // task sends it wherever it now rests — a domain tag alone is not a
+      // home, so that's the inbox unless it's on the week (never limbo, D-260)
       ...(task.status === "inbox" && p ? { status: "backlog" as const } : {}),
-      ...(!p && task.status === "backlog" && !task.domain_id && !task.do_date
-        ? { status: "inbox" as const }
+      ...(!p && task.status === "backlog" && !task.do_date
+        ? { status: restingStatus({ ...task, project_id: null, initiative_id: null }) }
         : {}),
     });
   };
@@ -424,7 +425,7 @@ export function TaskPopover({
       ? mutations.block(task, moved, task.duration_minutes ?? undefined)
       : value
       ? mutations.planFor(task, value)
-      : task.project_id || task.initiative_id || task.domain_id
+      : task.project_id || task.initiative_id || task.sprint_id
         ? mutations.backToWeek(task)
         : mutations.backToInbox(task);
   };
@@ -752,7 +753,7 @@ export function TaskPopover({
             >
               {project?.name ?? "No project"}
             </PopPick>
-            {task.status === "inbox" && (task.project_id || task.initiative_id || task.domain_id) && (
+            {task.status === "inbox" && (task.project_id || task.initiative_id) && (
               <Button size="xs" kind="ghost" className="ml-auto" onClick={() => mutations.fileToProject(task)}>
                 File it
               </Button>

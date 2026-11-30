@@ -7,6 +7,7 @@
 // user_id it took from an untrusted request body. `capture` resolves it from the
 // connection token's row, never from the payload.
 import { admin } from "./admin.ts";
+import { restingTaskStatus } from "./planningRules.ts";
 import { FALLBACK_TZ, localToUtc } from "./dayShape.ts";
 import { parseCapture, type TaskPriority } from "./nlp.ts";
 
@@ -130,17 +131,15 @@ export async function createTaskCore(input: CreateTaskInput): Promise<CreatedTas
     if (init?.domain_id) domainId = init.domain_id;
   }
 
-  const parented = Boolean(projectId || initiativeId || domainId);
-
   // Convert local time to UTC if the caller passed "YYYY-MM-DDTHH:MM".
   const startTime =
     startTimeRaw && !startTimeRaw.includes("Z") && !startTimeRaw.includes("+")
       ? localToUtc(startTimeRaw, tz)
       : (startTimeRaw ?? null);
 
-  // A dated task is always "planned"; a parented-but-undated one is backlog;
-  // otherwise it lands in the inbox.
-  const status = doDate ? "planned" : parented ? "backlog" : "inbox";
+  // A dated task is always "planned"; one under a project/initiative is
+  // backlog; otherwise — a domain tag alone included (D-260) — the inbox.
+  const status = restingTaskStatus({ do_date: doDate, project_id: projectId, initiative_id: initiativeId });
   const dur = startTime != null ? (duration ?? DEFAULT_DURATION) : (duration ?? null);
 
   const { data, error } = await admin
