@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { currentEventId } from "../../lib/eventWriteback";
 import { toast } from "sonner";
 import { SlotDeferPanel } from "../floors/DeferPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -149,7 +150,8 @@ export default function MobileEventSheet({
   const cachedEvent = useMemo(() => {
     if (tap.kind !== "event") return undefined;
     for (const [, data] of qc.getQueriesData<ExternalEvent[]>({ queryKey: ["external_events"] })) {
-      const found = data?.find((e) => e.id === tap.id);
+      const id = currentEventId(tap.id);
+      const found = data?.find((e) => e.id === id);
       if (found) return found;
     }
     return undefined;

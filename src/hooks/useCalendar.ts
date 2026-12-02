@@ -23,11 +23,14 @@ import { applySeriesPatch, eventKey, eventSeriesKey, isEventHidden, seriesScopeI
 import { assertCalendarWritable, createDefaults, eventsFunctionFor, pickCreateTarget } from "../lib/calendarWrite";
 import {
   beginEventCreate,
+  currentEventId,
   endEventCreate,
   eventInRange,
   holdEvent,
+  isPendingEventCreate,
   noteEventRow,
   queueEventWrite,
+  resolveCreatedEventId,
   swapCreatedEvent,
   type EventRowAt,
 } from "../lib/eventWriteback";
@@ -389,10 +392,10 @@ export function useExternalEventMutations() {
       }
     }
     if (!accountId) {
-      const { data: ev } = await supabase.from("external_events").select("account_id").eq("id", id).single();
+      const { data: ev } = await supabase.from("external_events").select("account_id").eq("id", id).maybeSingle();
       accountId = ev?.account_id;
     }
-    if (!accountId) throw new Error("Event not found");
+    if (!accountId) throw new Error("This event is no longer on your calendar — it may have been changed or deleted elsewhere.");
 
     const cached = providerForAccount(accountId);
     if (cached) return cached;
@@ -977,8 +980,10 @@ export function useExternalEventMutations() {
     onSuccess: (data, vars, ctx) => {
       const real = (data as { event?: ExternalEvent | null } | null)?.event;
       if (ctx) {
-        endEventCreate(ctx.tempId);
+        // Swap first: ending the create releases anything waiting on the temp
+        // id, and it is released TO the alias the swap records.
         if (real?.id) swapCreatedEvent(qc, ctx.tempId, real);
+        endEventCreate(ctx.tempId);
       }
       // The edge function returns the row it wrote; without an id there is
       // nothing honest to undo TO, so we record nothing rather than guess.
@@ -1077,7 +1082,7 @@ export function useExternalEventMutations() {
     // Notes live in `raw` — pull them so they carry across the copy.
     let description = qc.getQueryData<GoogleRawEvent | null>(["event_details", id])?.description;
     if (description === undefined) {
-      const { data } = await supabase.from("external_events").select("raw").eq("id", id).single();
+      const { data } = await supabase.from("external_events").select("raw").eq("id", id).maybeSingle();
       description = (data?.raw as GoogleRawEvent | null)?.description ?? undefined;
     }
     await create.mutateAsync({
@@ -1093,15 +1098,48 @@ export function useExternalEventMutations() {
     del.mutate({ id, scope: "THIS" });
   };
 
+  // Every act on an existing event is addressed by the id it is known by NOW.
+  // A popover or sheet opened on a just-created block holds that create's temp
+  // id; written straight through, the edit reached the provider as an id no
+  // row ever had ("not found"). Resolved here once, so no surface has to know.
+  // A create still on the wire is waited for, then the act goes to its row.
+  type Act<V extends { id: string }, O, R> = (vars: V, opts?: O) => R;
+  const onRealId = <V extends { id: string }, O, R>(act: Act<V, O, R>) =>
+    (vars: V, opts?: O): R | Promise<R> => {
+      const id = currentEventId(vars.id);
+      if (!isPendingEventCreate(id)) return act({ ...vars, id }, opts);
+      return resolveCreatedEventId(id).then(
+        (real) => act({ ...vars, id: real }, opts),
+        (err: unknown) => {
+          toast.error(err instanceof Error ? err.message : "Couldn't update event");
+          (opts as { onError?: (e: unknown) => void } | undefined)?.onError?.(err);
+          throw err;
+        },
+      );
+    };
+  // `mutate`-style: fire and forget, the mutation reports its own failure.
+  const fire = <V extends { id: string }, O>(act: Act<V, O, unknown>) => {
+    const run = onRealId(act);
+    return (vars: V, opts?: O): void => {
+      const out = run(vars, opts);
+      if (out instanceof Promise) out.catch(() => {});
+    };
+  };
+  // `mutateAsync`-style: the caller awaits it and handles the failure.
+  const settle = <V extends { id: string }, R>(act: (vars: V) => Promise<R>) => {
+    const run = onRealId<V, never, Promise<R>>((v) => act(v));
+    return (vars: V): Promise<R> => Promise.resolve(run(vars)) as Promise<R>;
+  };
+
   return useStableActions({
-    updateEvent: update.mutate,
-    moveEvent: move.mutate,
-    moveEventToCalendar,
-    rsvpEvent: rsvp.mutateAsync,
+    updateEvent: fire(update.mutate),
+    moveEvent: fire(move.mutate),
+    moveEventToCalendar: settle(moveEventToCalendar),
+    rsvpEvent: settle(rsvp.mutateAsync),
     createEvent: create.mutateAsync,
-    deleteEvent: del.mutate,
-    inviteToEvent: invite.mutateAsync,
-    addMeetToEvent: addMeet.mutateAsync,
+    deleteEvent: fire(del.mutate),
+    inviteToEvent: settle(invite.mutateAsync),
+    addMeetToEvent: settle(addMeet.mutateAsync),
   });
 }
 
@@ -1115,21 +1153,25 @@ export function useExternalEventMutations() {
  *  a separate read on purpose: `raw` is the biggest column in the table and the
  *  grid query deliberately never selects it. */
 async function fetchEventDetails(id: string, accountEmail?: string | null): Promise<GoogleRawEvent | null> {
+  // maybeSingle: a row can go between opening and reading — deleted on the
+  // phone, swept by a sync. That is "no details", not an error for the log.
   const { data, error } = await supabase
     .from("external_events")
     .select("raw")
-    .eq("id", id)
-    .single();
+    .eq("id", currentEventId(id))
+    .maybeSingle();
   if (error) throw error;
   return normalizeRawEvent(data?.raw as ProviderRawEvent | null, accountEmail);
 }
 
 const EVENT_DETAILS_STALE_MS = 30_000;
 
-export function useEventDetails(id: string | null, accountEmail?: string | null) {
+export function useEventDetails(rawId: string | null, accountEmail?: string | null) {
+  // A create's temp id has no row to read yet; once it lands, read the real one.
+  const id = rawId ? currentEventId(rawId) : null;
   return useQuery({
     queryKey: ["event_details", id],
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !isPendingEventCreate(id ?? ""),
     staleTime: EVENT_DETAILS_STALE_MS,
     queryFn: async (): Promise<GoogleRawEvent | null> =>
       id ? fetchEventDetails(id, accountEmail) : null,
@@ -1150,7 +1192,7 @@ export function usePrefetchEventDetails() {
   const qc = useQueryClient();
   return useCallback(
     (event: ExternalEvent | null | undefined) => {
-      if (!event) return;
+      if (!event || isPendingEventCreate(event.id)) return;
       const accounts = qc.getQueryData<CalendarAccount[]>(["calendar_accounts"]);
       const email = accounts?.find((a) => a.id === event.account_id)?.email ?? null;
       void qc.prefetchQuery({
@@ -1166,7 +1208,7 @@ export function usePrefetchEventDetails() {
 /** Read the recurrence rule for a calendar event. Instances don't carry the
  *  RRULE locally — this fetches it from the series master on Google/iCloud. */
 export function useEventSeriesRule(
-  eventId: string | null,
+  rawEventId: string | null,
   isRecurring: boolean,
   // Required, not optional: both sheets used to omit it, which left the query
   // disabled forever — every series showed "Does not repeat", so picking
@@ -1174,13 +1216,14 @@ export function useEventSeriesRule(
   provider: CalendarProvider | null,
 ) {
   const writable = provider === "google" || provider === "icloud";
+  const eventId = rawEventId ? currentEventId(rawEventId) : null;
   return useQuery({
     queryKey: ["event_series_rule", eventId, provider],
     // Don't guess google. A cache miss used to POST series_rule at
     // google-events for iCloud/ICS/M365 series, which 400'd ("event is
     // read-only") and showed up in the console as a failed functions request
     // with nothing in the Network tab (Chrome logs it after the fact).
-    enabled: Boolean(eventId && isRecurring && writable),
+    enabled: Boolean(eventId && isRecurring && writable && !isPendingEventCreate(eventId)),
     staleTime: 30_000,
     retry: false,
     queryFn: async (): Promise<RecurrenceRule | null> => {

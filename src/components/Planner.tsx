@@ -69,6 +69,7 @@ import { EveningShutdown } from "./Rituals";
 import { useAgentContext } from "../hooks/useAgentContext";
 import { useMemory } from "../hooks/useMemory";
 import { useTrackedRef } from "../hooks/useTrackedRef";
+import { currentEventId } from "../lib/eventWriteback";
 
 export default function Planner({
   openFlow,
@@ -649,7 +650,9 @@ export default function Planner({
       ? (allKnownTasks.get(overlayId) ?? allTasks.find((t) => t.id === overlayId) ?? null)
       : null;
   const openEvent: ExternalEvent | null = eventPanel
-    ? (events.find((e) => e.id === eventPanel.id) ?? null)
+    // A just-created event is opened by its temp id; once the real row lands
+    // the popover follows it there instead of closing (lib/eventWriteback).
+    ? (events.find((e) => e.id === currentEventId(eventPanel.id)) ?? null)
     : null;
   const openEventAccount = openEvent ? accounts.find((a) => a.id === openEvent.account_id) : null;
   // "Could this event be written at all", separate from "can it be written

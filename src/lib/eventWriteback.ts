@@ -232,6 +232,16 @@ interface PendingCreate {
 
 const pendingCreates = new Map<string, PendingCreate>();
 
+// A create's temporary id outlives its row. The block is clickable the moment
+// it is drawn, so a popover or sheet can open on it — and keep holding that id
+// after the real row has replaced it. Every read and write it then made went to
+// an id the server never had: the details read 0 rows (PGRST116), and the edit
+// came back from icloud-events as "not found". So the temp id is remembered as
+// an alias of the real one, and anything arriving while the create is still on
+// the wire waits for it instead of failing.
+const createdIds = new Map<string, string>();
+const createWaiters = new Map<string, { promise: Promise<string | null>; resolve: (id: string | null) => void }>();
+
 /** Register the optimistic row of a create whose real row has no id yet. */
 export function beginEventCreate(temp: ExternalEvent): void {
   pendingCreates.set(temp.id, {
@@ -240,10 +250,40 @@ export function beginEventCreate(temp: ExternalEvent): void {
     all_day: temp.all_day,
     times: timeKey(temp),
   });
+  let resolve!: (id: string | null) => void;
+  const promise = new Promise<string | null>((res) => (resolve = res));
+  createWaiters.set(temp.id, { promise, resolve });
 }
 
+/** The create is over — with its real row aliased (swapCreatedEvent) or not
+ *  at all (it failed). Anything waiting on it is released either way. */
 export function endEventCreate(tempId: string): void {
   pendingCreates.delete(tempId);
+  const waiter = createWaiters.get(tempId);
+  if (waiter) {
+    createWaiters.delete(tempId);
+    waiter.resolve(createdIds.get(tempId) ?? null);
+  }
+}
+
+/** The id an event is known by now: a create's temp id becomes its real one. */
+export function currentEventId(id: string): string {
+  return createdIds.get(id) ?? id;
+}
+
+/**
+ * The real id to write to. A create still on the wire is waited for; one that
+ * failed has nothing to write to, and says so rather than sending a temp id to
+ * the provider.
+ */
+export async function resolveCreatedEventId(id: string): Promise<string> {
+  const known = createdIds.get(id);
+  if (known) return known;
+  const waiter = createWaiters.get(id);
+  if (!waiter) return id;
+  const real = await waiter.promise;
+  if (!real) throw new Error("That event didn't finish saving to your calendar, so this change couldn't be made.");
+  return real;
 }
 
 /** The row on screen is a create that has not come back yet — it has no real
@@ -286,6 +326,12 @@ export function eventInRange(row: object, key: readonly unknown[]): boolean {
  * simply goes. Returns whether the temp row was found anywhere.
  */
 export function swapCreatedEvent(qc: QueryClient, tempId: string, real: ExternalEvent): boolean {
+  if (real.id && real.id !== tempId) {
+    createdIds.set(tempId, real.id);
+    // The Realtime row can beat the create's answer; whoever waits on the temp
+    // id can go now.
+    createWaiters.get(tempId)?.resolve(real.id);
+  }
   let found = false;
   for (const [key, data] of qc.getQueriesData<ExternalEvent[]>({ queryKey: ["external_events"] })) {
     if (!Array.isArray(data)) continue;
@@ -312,4 +358,6 @@ export function resetEventWritebackForTests(): void {
   written.clear();
   lanes.clear();
   pendingCreates.clear();
+  createdIds.clear();
+  createWaiters.clear();
 }
