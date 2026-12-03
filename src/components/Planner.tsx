@@ -103,6 +103,8 @@ export default function Planner({
   // The page bar's slot, over the rail and the grid (D-208) — CalendarPane portals its PageBar here.
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   const openMemory = useCallback(() => openOverlay("memory"), [openOverlay]);
+  // The Schedule's Share times: the same ⌘K door, opened on Event → Let them pick (D-261).
+  const openShareTimes = useCallback(() => openOverlay("cmd", "times"), [openOverlay]);
 
   const { tab, calView: view, overlay, overlayId, overlaySubId, settingsSection, rung } = nav;
   const onSchedule = rung === "day";
@@ -841,6 +843,7 @@ export default function Planner({
             onConvertEventToTask={handleConvertEventToTask}
             domains={grid.domains}
             onOpenUpkeep={openUpkeep}
+            onShareTimes={openShareTimes}
           />
           </Suspense>
 
@@ -949,7 +952,7 @@ export default function Planner({
 
       {showCmd && (
         <Suspense fallback={null}>
-          <QuickAdd onClose={closeOverlay} />
+          <QuickAdd onClose={closeOverlay} letThemPick={overlayId === "times"} />
         </Suspense>
       )}
       {overlay === "search" && (

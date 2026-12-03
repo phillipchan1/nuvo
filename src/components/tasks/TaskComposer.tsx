@@ -64,6 +64,9 @@ export interface TaskComposerProps {
   shortcut?: string;
   /** A checklist line: no grammar, no chips — the text is the title. */
   plain?: boolean;
+  /** Keep the grammar, drop the chips — the host is reading the line its own
+   *  way (a times link reads "30m or 1h next two weeks" as an ask, not a when). */
+  hideChips?: boolean;
   /** Plain mode's submit. */
   onPlainSubmit?: (title: string) => void;
   /** Draft mode: hand the action to the host instead of creating it (a record
@@ -190,6 +193,7 @@ export const TaskComposer = forwardRef<TaskComposerHandle, TaskComposerProps>(fu
     autoFocus,
     shortcut,
     plain,
+    hideChips,
     onPlainSubmit,
     onDraft,
     onCreated,
@@ -551,7 +555,7 @@ export const TaskComposer = forwardRef<TaskComposerHandle, TaskComposerProps>(fu
         </div>
       )}
 
-      {open && !pasted && !plain && (contextLabel || placement || chips.length > 0) && (
+      {open && !pasted && !plain && !hideChips && (contextLabel || placement || chips.length > 0) && (
         <div className="task-composer-foot">
           <div className="task-composer-chips">
             {placement && <span className="task-composer-context">↳ {placement.label}</span>}

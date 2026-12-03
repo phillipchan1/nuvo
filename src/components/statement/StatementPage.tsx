@@ -30,6 +30,7 @@ export function StatementPage({
   stage,
   children,
   footer,
+  aside,
   wide = false,
   labelledBy,
 }: {
@@ -43,6 +44,9 @@ export function StatementPage({
   children: ReactNode;
   /** small print under the door */
   footer?: ReactNode;
+  /** under the statement, on every width (the visual hides on a phone) —
+   *  a times link's photo and message */
+  aside?: ReactNode;
   /** a door that holds a list or plans rather than a few buttons */
   wide?: boolean;
   /** id of the element that names the page, when it isn't the statement */
@@ -61,6 +65,7 @@ export function StatementPage({
             {hero}
             <Stop />
           </h1>
+          {aside}
         </div>
         <div className="st-visual" aria-hidden="true">
           {stage ?? <WeekStage />}

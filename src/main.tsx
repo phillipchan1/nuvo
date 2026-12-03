@@ -20,6 +20,8 @@ import "./styles/documents.css";
 import "./styles/flows.css";
 // The statement pages — sign-in, first run, welcome, paywall (D-192).
 import "./styles/statement.css";
+import "./styles/times.css";
+import { timesTokenFromPath } from "./lib/timesLinks";
 import "./styles/orientation.css";
 import "./styles/popovers.css";
 import "./styles/memory.css";
@@ -113,11 +115,30 @@ const showMomentHarness = import.meta.env.DEV && params.has("moments");
 const showOrientationHarness = import.meta.env.DEV && params.has("orientation");
 const showLoginHarness = import.meta.env.DEV && params.has("login");
 // `?docs` — the record, create, Settings, Shortcuts, ship and the chat (D-190).
+const showTimesHarness = import.meta.env.DEV && params.has("times");
+// A guest holding a times link — public, no sign-in, no app shell (D-261).
+const timesToken = timesTokenFromPath(window.location.pathname);
 const showDocsHarness = import.meta.env.DEV && params.has("docs");
 // `?decks` — both planner decks: the crown, the line and Get ready (D-207).
 const showDeckHarness = import.meta.env.DEV && params.has("decks");
 
-if (showDeckHarness) {
+if (timesToken) {
+  void import("./components/times/TimesPage").then(({ TimesRoute }) => {
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      <React.StrictMode>
+        <TimesRoute token={timesToken} />
+      </React.StrictMode>,
+    );
+  });
+} else if (showTimesHarness) {
+  void import("./components/times/TimesHarness").then(({ default: TimesHarness }) => {
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      <React.StrictMode>
+        <TimesHarness />
+      </React.StrictMode>,
+    );
+  });
+} else if (showDeckHarness) {
   void import("./components/ondeck/DeckHarness").then(({ default: DeckHarness }) => {
     ReactDOM.createRoot(document.getElementById("root")!).render(
       <React.StrictMode>

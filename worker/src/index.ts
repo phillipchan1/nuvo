@@ -42,6 +42,7 @@ import {
   readEntitlement,
 } from "./entitlement.ts";
 import { handleDay } from "./dayHttp.ts";
+import { handleTimes, handleTimesPublic } from "./timesHttp.ts";
 import { handleInboundEmail } from "./inboundHttp.ts";
 import { inboundMailDomain } from "../../supabase/functions/_shared/inboundEmail.ts";
 import { handleInboundMail, type InboundMailMessage } from "./inboundMail.ts";
@@ -549,6 +550,8 @@ app.all("/api/agent", (c) => refuseIfFrozen(c) ?? handleAgent(c));
 app.all("/api/mcp", (c) => refuseIfFrozen(c) ?? handleMcp(c));
 app.all("/api/handoff", (c) => handleHandoff(c));
 app.all("/api/day", (c) => handleDay(c));
+app.all("/api/times", (c) => (c.req.method === "POST" ? refuseIfFrozen(c) : null) ?? handleTimes(c));
+app.all("/api/t/:token", (c) => (c.req.method === "POST" ? refuseIfFrozen(c) : null) ?? handleTimesPublic(c));
 app.all("/api/capture", (c) => refuseIfFrozen(c) ?? handleCapture(c));
 app.all("/api/inbound-email", (c) => handleInboundEmail(c));
 app.all("/api/route-events", (c) => handleRouteEvents(c));
@@ -586,6 +589,7 @@ app.all("/functions/v1/agent", (c) => refuseIfFrozen(c) ?? handleAgent(c));
 app.all("/functions/v1/mcp", (c) => refuseIfFrozen(c) ?? handleMcp(c));
 app.all("/functions/v1/handoff", (c) => handleHandoff(c));
 app.all("/functions/v1/day", (c) => handleDay(c));
+app.all("/functions/v1/times", (c) => (c.req.method === "POST" ? refuseIfFrozen(c) : null) ?? handleTimes(c));
 app.all("/functions/v1/capture", (c) => refuseIfFrozen(c) ?? handleCapture(c));
 app.all("/functions/v1/inbound-email", (c) => handleInboundEmail(c));
 app.all("/functions/v1/route-events", (c) => handleRouteEvents(c));
