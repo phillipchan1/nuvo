@@ -1,5 +1,6 @@
 // ?times — the guest page over a fixture fortnight (docs/times-links.md).
-// ?times=gone — a spent link · ?times=taken — booking loses a race.
+// ?times=gone — a spent link · ?times=taken — booking loses a race ·
+// ?times=initial — no photo, so the owner's initial · ?times=plain — nothing personal.
 // The owner's side (the Event face's "Let them pick") is verified in the live
 // app: it reads your real week through /api/times.
 import { useMemo } from "react";
@@ -57,7 +58,17 @@ export default function TimesHarness() {
     <div style={{ height: "100dvh" }}>
       <TimesPage
         guestTz={TZ}
-        data={{ state: mode === "gone" ? "gone" : "open", ownerName: "Alex", title: "", durations, times }}
+        data={{
+          state: mode === "gone" ? "gone" : "open",
+          ownerName: "Alex",
+          title: "",
+          durations,
+          times,
+          // ?times=plain — no name, no message, no photo (a link made in a hurry).
+          forName: mode === "plain" ? "" : "Sam",
+          message: mode === "plain" ? "" : "So good to finally connect — grab whatever's easiest, and bring your questions about the launch.",
+          ownerImage: mode === "plain" || mode === "initial" ? null : "/apple-touch-icon.png",
+        }}
         onBook={async () => {
           await new Promise((r) => setTimeout(r, 400));
           return mode === "taken" ? { ok: false, reason: "taken", times: times.slice(2) } : { ok: true };

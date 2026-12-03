@@ -2,10 +2,12 @@
 // time spelling (`at` / `span`), in whichever zone is reading.
 import { at, span } from "../mobile/dayPlan";
 
+/** "30 min", "1 hour" — joined by a no-break space so a headline never
+ *  strands the number at the end of a line. */
 export function lengthLabel(mins: number): string {
-  if (mins < 60) return `${mins} min`;
-  if (mins === 60) return "1 hour";
-  return mins % 60 === 0 ? `${mins / 60} hours` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  if (mins < 60) return `${mins}\u00a0min`;
+  if (mins === 60) return "1\u00a0hour";
+  return mins % 60 === 0 ? `${mins / 60}\u00a0hours` : `${Math.floor(mins / 60)}h\u00a0${mins % 60}m`;
 }
 
 /** "30 min or 1 hour" */

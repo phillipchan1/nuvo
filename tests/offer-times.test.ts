@@ -114,3 +114,16 @@ describe("stillFits", () => {
     expect(stillFits(t, [], ms("2026-12-08T15:30:00Z"))).toEqual([]);
   });
 });
+
+describe("forName", () => {
+  const today = "2026-12-02";
+  it("reads who it's for", () => {
+    expect(readOfferAsk("Sam 30m or 1h next two weeks", today).forName).toBe("Sam");
+    expect(readOfferAsk("coffee with Ana an hour next week", today).forName).toBe("Ana");
+    expect(readOfferAsk("Intro call with José 45 min", today).forName).toBe("José");
+  });
+  it("leaves it empty when the sentence doesn't name anyone", () => {
+    expect(readOfferAsk("Intro call 30m", today).forName).toBe("");
+    expect(readOfferAsk("sync 1h this week", today).forName).toBe("");
+  });
+});

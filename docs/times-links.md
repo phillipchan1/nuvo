@@ -16,6 +16,11 @@ it lands on your calendar as an ordinary event with them as a guest.
 **The line that makes it Nuvo's and not Calendly's:** a link never offers an hour a Slot is holding.
 Free is not the same as spare, and the face says how much it kept clear.
 
+**And it's personal.** A Calendly link says *here's my calendar, help yourself*; a times link says
+*I picked these for you*. The page greets the guest by name, carries a line in the owner's own
+words, and shows the owner's face — and when the owner picked them from their contacts, arrives
+with their details already filled, so booking is a time and one tap.
+
 ## What the person does
 
 1. **Share times** on the Schedule's bar (desktop) opens the capture door already on **Event →
@@ -27,14 +32,18 @@ Free is not the same as spare, and the face says how much it kept clear.
    (*30 min or 1 hour · next two weeks · weekdays 8am–4:30pm*) and one below
    (*Kept 3h clear for the week's plan*). The parse chips under the line hide — the sentence is an
    ask here, not a when.
-3. **↵ — Copy link.** On a desk the link goes to the clipboard and the door closes (*Times link
+3. **Make it theirs.** **For** is filled from the sentence ("with Ana" → Ana, a lone "Sam" → Sam)
+   and suggests matching **contacts** (the composer's own lookup — Google · Apple · Met before);
+   picking one stores their name and address. **Message** is one optional line in your words.
+4. **↵ — Copy link.** On a desk the link goes to the clipboard and the door closes (*Times link
    copied*). On a phone **Make link** shows the link with **Share link** (a share sheet needs a
    fresh tap). Nothing exists server-side until this step.
    Under the face, **Open links** lists what's out (name · N times · until …) with **Cancel** — a
    cancelled link shows the guest *"These times have gone"*.
-4. **The guest opens the link** (no account): picks a length if more than one was offered, a time,
-   types a name and an email (and an optional note), and books.
-5. **It lands** on the owner's Google calendar — the default calendar (D-152), Meet per the
+5. **The guest opens the link** (no account) to *"Ana, 1 hour with Phil."*, the owner's photo and
+   message beneath it. They pick a length if more than one was offered, a time, and book — name and
+   email already filled when the owner picked a contact, typed otherwise.
+6. **It lands** on the owner's Google calendar — the default calendar (D-152), Meet per the
    account's rule (D-056) — with the guest invited. The guest gets Google's invite. The link is spent.
 
 ## Rules
@@ -57,8 +66,14 @@ Free is not the same as spare, and the face says how much it kept clear.
 - **One booking per link.** The row is claimed (`booked_at`) before the calendar write; a failed write
   releases it. Expires at the end of its last time's day. A standing "book me any time" page is
   **not** this feature.
-- **Privacy (O4).** The page shows the owner's first name (Better Auth `user.name`), the lengths and
-  the offered times — nothing else. No titles, no busy blocks, no day density. The token is 128-bit;
+- **Personal (the owner's choice).** `for_name` (greeting), `message` (≤280 chars, one line) and,
+  only when a contact was picked, `for_email` ride the link. The photo is the account's own
+  (`"user".image`, filled by Google at sign-in), read live and served only if it's `https:`; none →
+  the owner's initial. A spent, cancelled or expired link shows none of it — just *"gone"*.
+- **Privacy (O4).** The page shows the owner's first name (Better Auth `user.name`) and photo, the
+  owner's message, the lengths and the offered times — nothing else about the owner's week.
+  Anyone holding the link sees the greeting, the message and (if a contact was picked) the guest's
+  own address prefilled; the link is sent to that person, so that's who holds it. No titles, no busy blocks, no day density. The token is 128-bit;
   only `sha256(token)` is stored.
 - **Time zones.** Times are instants. The face shows the owner's zone; the page shows the guest's and
   says which.
@@ -77,7 +92,7 @@ Free is not the same as spare, and the face says how much it kept clear.
 | Owner routes | `worker/src/timesHttp.ts` — `POST /api/times` `{action: propose \| create \| list \| cancel}` (also `/functions/v1/times`, which `functions.invoke` uses) |
 | Guest routes | same file — `GET /api/t/:token` (open times), `POST /api/t/:token` (book). Public, `OPEN_CORS`, writes frozen under maintenance |
 | Booking write | `handleGoogleEvents(…, {action: "create"})` — the composer's own create path, as the owner |
-| Table | `times_links` in `worker/schema/neon.sql` (token hash, times jsonb, durations, tz, expiry, booking columns) |
+| Table | `times_links` in `worker/schema/neon.sql` (token hash, times jsonb, durations, tz, expiry, `for_name` · `for_email` · `message`, booking columns) |
 | Client | `src/lib/timesLinks.ts` · `src/components/times/TimesPick.tsx` (the face) · `TimesPage.tsx` (the guest page, `TimesRoute` at `/t/<token>` — routed in `main.tsx` before the sign-in gate) |
 | Harness | `?times` (guest page over a fixture) · `?times=gone` · `?times=taken` |
 

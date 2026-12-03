@@ -211,6 +211,18 @@ export interface ReadAsk extends OfferAsk {
   saidLength: boolean;
   /** The words that were neither a length nor a span — the meeting's name. */
   rest: string;
+  /** Who it's for, when the sentence says: "with Ana" → Ana, or a lone name
+   *  ("Sam") → Sam. The guest page greets them by it. Empty when unsure — a
+   *  wrong name is worse than none. */
+  forName: string;
+}
+
+/** "with Ana" → "Ana"; a rest that is one capitalised word → that word. */
+export function forNameOf(rest: string): string {
+  const withM = /\bwith\s+([A-Z][\p{L}'’-]*)/u.exec(rest);
+  if (withM) return withM[1];
+  const words = rest.split(/\s+/).filter(Boolean);
+  return words.length === 1 && /^[A-Z][\p{L}'’-]*$/u.test(words[0]) ? words[0] : "";
 }
 
 const NUM_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 };
@@ -297,6 +309,7 @@ export function readOfferAsk(text: string, todayISO: string): ReadAsk {
     weekends,
     spanLabel,
     rest,
+    forName: forNameOf(rest),
   };
 }
 

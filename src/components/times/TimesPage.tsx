@@ -39,8 +39,9 @@ export default function TimesPage({ data, guestTz, onBook }: { data: TimesPageDa
   const [len, setLen] = useState<number>(durations[0]);
   const [picked, setPicked] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>(data.state === "open" && data.times.length ? "pick" : "gone");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  // A link made for a picked contact arrives with their details filled.
+  const [name, setName] = useState(data.forEmail ? (data.forName ?? "") : "");
+  const [email, setEmail] = useState(data.forEmail ?? "");
   const [note, setNote] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -76,16 +77,19 @@ export default function TimesPage({ data, guestTz, onBook }: { data: TimesPageDa
     setPhase("details");
   };
 
+  const them = data.forName?.trim().split(/\s+/)[0];
+  const ask = owner ? `${lengthsLabel(durations)} with ${owner}` : lengthsLabel(durations);
   const hero =
     phase === "booked" && picked
-      ? `See you ${new Intl.DateTimeFormat("en-US", { timeZone: guestTz, weekday: "long" }).format(new Date(picked))}`
-      : owner
-        ? `${lengthsLabel(durations)} with ${owner}`
-        : lengthsLabel(durations);
+      ? `See you ${new Intl.DateTimeFormat("en-US", { timeZone: guestTz, weekday: "long" }).format(new Date(picked))}${them ? `, ${them}` : ""}`
+      : them
+        ? `${them}, ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`
+        : ask;
 
   return (
     <StatementPage
       hero={hero}
+      aside={phase === "gone" ? null : <TimesNote image={data.ownerImage ?? null} owner={owner} message={data.message ?? ""} />}
       stage={phase === "gone" ? null : <TimesStage times={fitting} picked={picked} tz={guestTz} />}
       footer={<span>Times in {zoneName} · Nuvo</span>}
     >
@@ -174,6 +178,27 @@ export default function TimesPage({ data, guestTz, onBook }: { data: TimesPageDa
         </>
       )}
     </StatementPage>
+  );
+}
+
+// What makes the page theirs (D-261): the owner's photo and their own line.
+// Nothing renders when there's neither; a photo that fails to load falls back
+// to the owner's initial rather than a broken image.
+function TimesNote({ image, owner, message }: { image: string | null; owner: string; message: string }) {
+  const [broken, setBroken] = useState(false);
+  const text = message.trim();
+  if (!text && (!image || broken)) return null;
+  return (
+    <figure className="times-note">
+      {image && !broken ? (
+        <img className="times-note-face" src={image} alt={owner} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      ) : (
+        <span className="times-note-face times-note-initial" aria-hidden="true">
+          {(owner || "·").charAt(0).toUpperCase()}
+        </span>
+      )}
+      {text && <blockquote className="times-note-text">{text}</blockquote>}
+    </figure>
   );
 }
 

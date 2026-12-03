@@ -1009,12 +1009,20 @@ CREATE TABLE IF NOT EXISTS public.task_source_items (
 -- One row per link. The token is never stored, only its SHA-256 (hex). `times`
 -- is the list the owner approved: [{startISO, localDate, durations}]. Spent on
 -- the first booking (`booked_at`), dead after `expires_at` or `cancelled_at`.
+-- `for_name` / `message` make it personal: the page greets the guest by name
+-- and shows the owner's message beside their photo (read live from "user".image).
+-- `for_email` is set only when the owner picked a contact: the page fills the
+-- guest's details so booking is one tap. It rides the link, so only a picked
+-- contact's address — never a guess.
 CREATE TABLE IF NOT EXISTS public.times_links (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL DEFAULT '',
   owner_name TEXT NOT NULL DEFAULT '',
+  for_name TEXT NOT NULL DEFAULT '',
+  for_email TEXT,
+  message TEXT NOT NULL DEFAULT '',
   durations INTEGER[] NOT NULL,
   times JSONB NOT NULL,
   time_zone TEXT NOT NULL,

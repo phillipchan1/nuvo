@@ -10245,6 +10245,12 @@ mitigated: they can only pick from times you approved, once). Four no's: no pool
 spent or expired, never a list to tend); one new name, defined (*times link*, not "slots" or
 "availability"); works on messy data — an unset working day falls back to 8–4:30 and the face
 says so; not one operator's habit — anyone with a Google calendar can use it.
+**Personal, not a booking page.** Calendly-style links are impersonal; a times link isn't. The
+page greets the guest by name (**For** — read from the sentence, or a picked contact), shows a
+one-line **Message** beside the owner's photo (`"user".image`, no upload), and a picked contact
+arrives with their name and email filled. Uploaded images/GIFs were considered and left out: no
+file storage yet, whatever's uploaded is shown to anyone with the link, and each link would become
+a small design job. A picked illustration is the next step only if the photo isn't enough.
 **Not in v1:** holds on the Schedule for sent links, standing/reusable links, Apple/iCloud write,
 rate limiting beyond the 128-bit token, an MCP tool. *Status: built on
 `claude/times-links`; driven end to end against the local Worker; booking's Google write not yet

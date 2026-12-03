@@ -6,7 +6,7 @@ import { apiBaseUrl } from "./backend";
 import { supabase } from "./supabase";
 
 export interface TimesProposal {
-  ask: { durations: number[]; saidLength: boolean; spanLabel: string; rest: string; weekends: boolean };
+  ask: { durations: number[]; saidLength: boolean; spanLabel: string; rest: string; weekends: boolean; forName: string };
   times: OfferedTime[];
   keptMinutes: number;
   tz: string;
@@ -31,7 +31,13 @@ const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export const proposeTimes = (text: string) => owner<TimesProposal>({ action: "propose", text, tz: localTz() });
 
-export async function createTimesLink(input: { times: OfferedTime[]; title: string }): Promise<{ id: string; url: string }> {
+export async function createTimesLink(input: {
+  times: OfferedTime[];
+  title: string;
+  forName: string;
+  forEmail: string | null;
+  message: string;
+}): Promise<{ id: string; url: string }> {
   const r = await owner<{ id: string; token: string }>({ action: "create", ...input, tz: localTz() });
   return { id: r.id, url: timesLinkUrl(r.token) };
 }
@@ -39,6 +45,7 @@ export async function createTimesLink(input: { times: OfferedTime[]; title: stri
 export interface OpenTimesLink {
   id: string;
   title: string;
+  for_name: string;
   times: OfferedTime[];
   expires_at: string;
 }
@@ -68,6 +75,13 @@ export interface TimesPageData {
   title: string;
   durations: number[];
   times: OfferedTime[];
+  /** Who it's for — the page greets them by it. */
+  forName?: string;
+  /** Set when the owner picked a contact — the page fills the guest's details. */
+  forEmail?: string | null;
+  /** The owner's own line, shown beside their photo. */
+  message?: string;
+  ownerImage?: string | null;
 }
 
 function publicUrl(token: string): string {
@@ -79,7 +93,17 @@ export async function fetchTimesPage(token: string): Promise<TimesPageData> {
   const res = await fetch(publicUrl(token));
   const data = (await res.json().catch(() => null)) as TimesPageData | null;
   if (!data) throw new Error("unreachable");
-  return { state: data.state ?? "gone", ownerName: data.ownerName ?? "", title: data.title ?? "", durations: data.durations ?? [], times: data.times ?? [] };
+  return {
+    state: data.state ?? "gone",
+    ownerName: data.ownerName ?? "",
+    title: data.title ?? "",
+    durations: data.durations ?? [],
+    times: data.times ?? [],
+    forName: data.forName ?? "",
+    forEmail: data.forEmail ?? null,
+    message: data.message ?? "",
+    ownerImage: data.ownerImage ?? null,
+  };
 }
 
 export type BookResult = { ok: true } | { ok: false; reason: "taken"; times: OfferedTime[] } | { ok: false; reason: "gone" | "failed" };

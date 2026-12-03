@@ -153,18 +153,23 @@ function cleanTimes(raw: unknown): OfferedTime[] | null {
   return out.sort((a, b) => a.startISO.localeCompare(b.startISO));
 }
 
+/** The account's name and photo (Better Auth `user`; Google fills both at sign-in). */
+async function ownerIdentity(sql: Sql, userId: string): Promise<{ name: string; image: string | null }> {
+  const rows = (await sql`
+    SELECT u.name, u.image FROM "user" u
+    WHERE u.id = ${userId}::text
+       OR u.id = (SELECT auth_id::text FROM users WHERE id = ${userId})
+    LIMIT 1
+  `.catch(() => [])) as unknown as { name?: string; image?: string | null }[];
+  const image = String(rows[0]?.image ?? "");
+  // Only an https image goes on a stranger's page — never a data: or http: URL.
+  return { name: String(rows[0]?.name ?? "").trim(), image: /^https:\/\/[^\s"'<>]+$/.test(image) ? image : null };
+}
+
 /** The first name a guest sees: what the owner typed, else the account's name. */
 async function ownerFirstName(store: Store, given: unknown): Promise<string> {
   let full = typeof given === "string" ? given.trim() : "";
-  if (!full) {
-    const rows = (await store.sql`
-      SELECT u.name FROM "user" u
-      WHERE u.id = ${store.userId}::text
-         OR u.id = (SELECT auth_id::text FROM users WHERE id = ${store.userId})
-      LIMIT 1
-    `.catch(() => [])) as unknown as { name?: string }[];
-    full = String(rows[0]?.name ?? "").trim();
-  }
+  if (!full) full = (await ownerIdentity(store.sql, store.userId)).name;
   return full.split(/\s+/)[0]?.slice(0, 40) ?? "";
 }
 
@@ -197,7 +202,7 @@ export async function handleTimes(c: Context<AppEnv>): Promise<Response> {
       });
       return json(
         {
-          ask: { durations: ask.durations, saidLength: ask.saidLength, spanLabel: ask.spanLabel, rest: ask.rest, weekends: ask.weekends },
+          ask: { durations: ask.durations, saidLength: ask.saidLength, spanLabel: ask.spanLabel, rest: ask.rest, weekends: ask.weekends, forName: ask.forName },
           times: result.times,
           keptMinutes: result.keptMinutes,
           tz: settings.tz,
@@ -225,9 +230,13 @@ export async function handleTimes(c: Context<AppEnv>): Promise<Response> {
       const token = newToken();
       const title = String(body.title ?? "").trim().slice(0, 120);
       const ownerName = await ownerFirstName(store, body.ownerName);
+      const forName = String(body.forName ?? "").trim().slice(0, 60);
+      const message = String(body.message ?? "").replace(/\s+/g, " ").trim().slice(0, 280);
+      const forEmailRaw = String(body.forEmail ?? "").trim().toLowerCase().slice(0, 200);
+      const forEmail = EMAIL_RE.test(forEmailRaw) ? forEmailRaw : null;
       const rows = (await store.sql`
-        INSERT INTO times_links (user_id, token_hash, title, owner_name, durations, times, time_zone, expires_at)
-        VALUES (${store.userId}, ${await sha256Hex(token)}, ${title}, ${ownerName}, ${durations}::int[],
+        INSERT INTO times_links (user_id, token_hash, title, owner_name, for_name, for_email, message, durations, times, time_zone, expires_at)
+        VALUES (${store.userId}, ${await sha256Hex(token)}, ${title}, ${ownerName}, ${forName}, ${forEmail}, ${message}, ${durations}::int[],
                 ${jsonParam(store.sql, times)}, ${settings.tz}, ${expiresAt})
         RETURNING id, expires_at
       `) as Record<string, unknown>[];
@@ -236,7 +245,7 @@ export async function handleTimes(c: Context<AppEnv>): Promise<Response> {
 
     if (body.action === "list") {
       const rows = (await store.sql`
-        SELECT id, title, durations, times, expires_at, created_at
+        SELECT id, title, for_name, durations, times, expires_at, created_at
         FROM times_links
         WHERE user_id = ${store.userId} AND booked_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
         ORDER BY created_at DESC LIMIT 50
@@ -266,7 +275,7 @@ export async function handleTimes(c: Context<AppEnv>): Promise<Response> {
 async function findLink(sql: Sql, token: string): Promise<Record<string, unknown> | null> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
   const rows = (await sql`
-    SELECT id, user_id, title, owner_name, durations, times, time_zone, expires_at, cancelled_at, booked_at, booked_start, booked_minutes
+    SELECT id, user_id, title, owner_name, for_name, for_email, message, durations, times, time_zone, expires_at, cancelled_at, booked_at, booked_start, booked_minutes
     FROM times_links WHERE token_hash = ${await sha256Hex(token)} LIMIT 1
   `) as Record<string, unknown>[];
   return rows[0] ?? null;
@@ -307,12 +316,21 @@ export async function handleTimesPublic(c: Context<AppEnv>): Promise<Response> {
       title: String(link.title ?? ""),
       durations: (link.durations as number[]) ?? [],
     };
+    // Personal touches go only to a link that's still open — a spent or
+    // cancelled link says "gone" and nothing more.
+    const personal = async () => ({
+      forName: String(link.for_name ?? ""),
+      forEmail: link.for_email ? String(link.for_email) : null,
+      message: String(link.message ?? ""),
+      ownerImage: (await ownerIdentity(io.sql, String(link.user_id))).image,
+    });
 
     if (c.req.method === "GET") {
       const state = linkState(link, nowMs);
       if (state !== "open") return json({ ...base, state, times: [] }, 200, OPEN_CORS);
       const times = await openTimes(io.sql, link, nowMs);
-      return json({ ...base, state: times.length ? "open" : "gone", times }, 200, OPEN_CORS);
+      if (!times.length) return json({ ...base, state: "gone", times }, 200, OPEN_CORS);
+      return json({ ...base, ...(await personal()), state: "open", times }, 200, OPEN_CORS);
     }
 
     if (c.req.method !== "POST") return json({ error: "Method not allowed" }, 405, OPEN_CORS);
@@ -358,7 +376,10 @@ async function book(
   if (!claimed.length) return json({ error: "gone" }, 410, OPEN_CORS);
 
   const endISO = new Date(startMs + minutes * 60_000).toISOString();
-  const title = base.title ? `${base.title} · ${name}` : `${name} and ${base.ownerName || "me"}`;
+  // "Sam" as the whole ask is a name, not a meeting title — don't write "Sam · Sam Lee".
+  const forName = String(link.for_name ?? "");
+  const named = base.title && base.title !== forName && base.title !== forName.split(/\s+/)[0] ? base.title : "";
+  const title = named ? `${named} · ${name}` : `${name} and ${base.ownerName || "me"}`;
   const description = [note, "Booked by times link · Nuvo"].filter(Boolean).join("\n\n");
   try {
     const res = await handleGoogleEvents(sql, env, String(link.user_id), {
