@@ -83,7 +83,7 @@ describe("readOfferAsk", () => {
     const r = readOfferAsk("coffee with Ana an hour next week", today);
     expect(r.durations).toEqual([60]);
     expect([r.fromDate, r.toDate]).toEqual(["2026-12-07", "2026-12-13"]);
-    expect(r.rest).toBe("coffee with Ana");
+    expect(r.rest).toBe("coffee");
   });
   it("defaults to 30 minutes over the next 7 days", () => {
     const r = readOfferAsk("Intro call", today);
@@ -125,5 +125,35 @@ describe("forName", () => {
   it("leaves it empty when the sentence doesn't name anyone", () => {
     expect(readOfferAsk("Intro call 30m", today).forName).toBe("");
     expect(readOfferAsk("sync 1h this week", today).forName).toBe("");
+    expect(readOfferAsk("sync 1h this week", today).message).toBe("");
+  });
+  it("reads a name typed in lower case", () => {
+    const r = readOfferAsk("1hr with esther", today);
+    expect([r.durations, r.forName, r.rest, r.message]).toEqual([[60], "Esther", "", ""]);
+  });
+  it("takes a second name word only when it was capitalised", () => {
+    expect(readOfferAsk("30m with Esther Chan next week", today).forName).toBe("Esther Chan");
+    expect(readOfferAsk("30m with esther chan", today).forName).toBe("Esther");
+  });
+});
+
+describe("message", () => {
+  const today = "2026-12-02";
+  it("is what follows the name", () => {
+    const r = readOfferAsk("1h with esther lets talk through hoshiland", today);
+    expect([r.forName, r.message, r.rest]).toEqual(["Esther", "Lets talk through hoshiland", ""]);
+  });
+  it("keeps its own small words, and the span still comes out of the sentence", () => {
+    const r = readOfferAsk("1h with esther next week to go over the plan for a launch", today);
+    expect(r.spanLabel).toBe("next week");
+    expect(r.message).toBe("To go over the plan for a launch");
+  });
+  it("splits the meeting's name from the line to them", () => {
+    const r = readOfferAsk("Coffee with Ana 45 min — been too long", today);
+    expect([r.rest, r.forName, r.message, r.durations]).toEqual(["Coffee", "Ana", "Been too long", [45]]);
+  });
+  it("takes a quoted line as written, lengths and all", () => {
+    const r = readOfferAsk('30m with sam "can we do 1h next week instead?"', today);
+    expect([r.durations, r.spanLabel, r.message]).toEqual([[30], "next 7 days", "can we do 1h next week instead?"]);
   });
 });
