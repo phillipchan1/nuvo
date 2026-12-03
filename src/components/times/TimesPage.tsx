@@ -79,12 +79,16 @@ export default function TimesPage({ data, guestTz, onBook }: { data: TimesPageDa
 
   const them = data.forName?.trim().split(/\s+/)[0];
   const ask = owner ? `${lengthsLabel(durations)} with ${owner}` : lengthsLabel(durations);
+  // A gone link says so as its statement — an unknown token carries no owner
+  // or length, so the ask would read as a bare default ("30 min.").
   const hero =
-    phase === "booked" && picked
-      ? `See you ${new Intl.DateTimeFormat("en-US", { timeZone: guestTz, weekday: "long" }).format(new Date(picked))}${them ? `, ${them}` : ""}`
-      : them
-        ? `${them}, ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`
-        : ask;
+    phase === "gone"
+      ? "These times have gone"
+      : phase === "booked" && picked
+        ? `See you ${new Intl.DateTimeFormat("en-US", { timeZone: guestTz, weekday: "long" }).format(new Date(picked))}${them ? `, ${them}` : ""}`
+        : them
+          ? `${them}, ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`
+          : ask;
 
   return (
     <StatementPage
@@ -94,10 +98,7 @@ export default function TimesPage({ data, guestTz, onBook }: { data: TimesPageDa
       footer={<span>Times in {zoneName} · Nuvo</span>}
     >
       {phase === "gone" && (
-        <>
-          <DoorTitle>These times have gone</DoorTitle>
-          <p className="st-lead">{owner ? `Ask ${owner} for new ones.` : "Ask for new ones."}</p>
-        </>
+        <p className="st-lead">{owner ? `Ask ${owner} for new ones.` : "Ask for new ones."}</p>
       )}
 
       {phase === "pick" && (
