@@ -392,6 +392,32 @@ const stepId = crypto.randomUUID();
   ok((met.data as { email: string; sources: string[] }[] | null)?.some((c) => c.email === "met-a@example.test" && c.sources.includes("meeting")), `A contacts: people met on events ${JSON.stringify(met.data ?? met.error)}`);
   const notMet = await B.rpc("contacts", { search: "met-a" });
   ok(!(notMet.data as { email: string }[] | null)?.some((c) => c.email === "met-a@example.test"), "B contacts: not A's meetings");
+
+  // Names come back as written; only the matching ignores case.
+  type Contact = { email: string; display_name: string };
+  const metName = (met.data as Contact[] | null)?.find((c) => c.email === "met-a@example.test")?.display_name;
+  ok(metName === "Met A", `contacts: a name met on an event keeps its case (${metName})`);
+  await db.query(
+    `INSERT INTO contacts_directory (user_id, account_id, source, email, display_name)
+     VALUES ($1, $2, 'google', 'Ana.Ruiz@example.test', 'Ana Ruiz')`,
+    [a.id, accountId],
+  );
+  const attendees = (name: string) => JSON.stringify({ attendees: [{ email: "ana.ruiz@example.test", displayName: name }, { email: "bo.lee@example.test", displayName: name === "ana ruiz" ? "bo lee" : "Bo Lee" }] });
+  for (const [i, name] of ["ana ruiz", "ANA RUIZ", "Ana Ruiz"].entries()) {
+    await db.query(
+      `INSERT INTO external_events (user_id, account_id, calendar_id, provider_event_id, title, start_at, end_at, raw)
+       VALUES ($1, $2, 'primary', $3, 'Lunch', now(), now(), $4)`,
+      [a.id, accountId, `evt-case-${i}`, attendees(name)],
+    );
+  }
+  for (const search of ["ana ruiz", "ANA", "Ruiz"]) {
+    const res = await A.rpc("contacts", { search });
+    const ana = (res.data as Contact[] | null)?.find((c) => c.email === "ana.ruiz@example.test");
+    ok(ana?.display_name === "Ana Ruiz", `contacts "${search}": the address book's spelling, case-insensitive match (${JSON.stringify(res.data ?? res.error)})`);
+  }
+  const bo = await A.rpc("contacts", { search: "BO LEE" });
+  const boName = (bo.data as Contact[] | null)?.find((c) => c.email === "bo.lee@example.test")?.display_name;
+  ok(boName === "Bo Lee", `contacts: met only on events → the most frequent original spelling (${boName})`);
 }
 
 // --- writes keep Supabase's rules -------------------------------------------
