@@ -2,8 +2,8 @@
 
 **Status:** built 2026-12-02 on `claude/times-links`, **not shipped**. Kernel rule (`offerTimes`,
 `readOfferAsk`) built and tested; the Event face's **Let them pick**, the Worker routes and the guest
-page at `/t/<token>` built and driven end to end against the local Worker. **Not yet:** the
-`times_links` table in production, a booking that writes to a real Google calendar (needs a real
+page at `/t/<token>` built and driven end to end against the local Worker. `times_links` applied
+to production 2026-12-03 (backup branch `pre-times-links-20261203`). **Not yet:** the Worker deploy, a booking that writes to a real Google calendar (needs a real
 account), a QA scenario. Decision [D-261](./product/decisions.md). Closes the other half of ledger
 row **D8** (*"Getting this on the calendar means three messages and a guess"*); touches **W4**.
 Siblings: the capture door (D-125, D-149), Meet links (D-056), the default calendar (D-152).
@@ -98,7 +98,7 @@ with their details already filled, so booking is a time and one tap.
 
 ## Shipping it
 
-1. `npm run check:schema-drift`, then apply the `times_links` block of `neon.sql` to production.
+1. ~~`npm run check:schema-drift`, then apply the `times_links` block of `neon.sql` to production.~~ Done 2026-12-03.
 2. Deploy the API Worker and the app.
 3. Book once against a real Google account; confirm the event, the guest's invite and Meet.
 4. Add a QA scenario once the catalog is on master: make a link from the Event face, open it signed
