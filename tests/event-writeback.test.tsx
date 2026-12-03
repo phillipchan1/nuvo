@@ -252,6 +252,67 @@ describe("creating a Google event", () => {
     expect(onScreen(qc).filter((e) => e.title === "Coffee with Sam").map((e) => e.id)).toEqual(["real-coffee"]);
   });
 
+  // The 2026-12-01 report: make an Apple event, open it, edit it — the error
+  // log read "event_details: 0 rows" then "icloud-events: not found". The
+  // popover held the create's temp id, which no row ever had.
+  it("an edit made before the create answers waits, then goes to the real row", async () => {
+    const { qc, result } = setup();
+    act(() => {
+      void result.current.createEvent(coffee);
+    });
+    await waitFor(() => expect(net.invokes).toHaveLength(1));
+    const tempId = onScreen(qc).find((e) => e.title === "Coffee with Sam")!.id;
+
+    act(() => result.current.updateEvent({ id: tempId, patch: { title: "Coffee with Sam + Jo" } }));
+    await settle();
+    // Nothing is sent to an id the server has never seen.
+    expect(net.invokes).toHaveLength(1);
+    expect(net.rowWrites).toHaveLength(0);
+
+    await act(async () => net.invokes[0].answer({ ok: true, event: realRow }));
+    await waitFor(() => expect(net.invokes).toHaveLength(2));
+    expect(net.invokes[1].body.eventId).toBe("real-coffee");
+    expect(net.rowWrites.map((w) => w.id)).toEqual(["real-coffee"]);
+  });
+
+  it("a popover still holding the temp id after the swap edits the real row", async () => {
+    const { qc, result } = setup();
+    let created!: Promise<unknown>;
+    act(() => {
+      created = result.current.createEvent(coffee);
+    });
+    await waitFor(() => expect(net.invokes).toHaveLength(1));
+    const tempId = onScreen(qc).find((e) => e.title === "Coffee with Sam")!.id;
+    await act(async () => net.invokes[0].answer({ ok: true, event: realRow }));
+    await act(async () => {
+      await created;
+    });
+
+    act(() => result.current.updateEvent({ id: tempId, patch: { location: "Blue Bottle" } }));
+    await waitFor(() => expect(net.invokes).toHaveLength(2));
+    expect(net.invokes[1].body.eventId).toBe("real-coffee");
+    expect(onScreen(qc).find((e) => e.id === "real-coffee")?.location).toBe("Blue Bottle");
+  });
+
+  it("an edit waiting on a create that fails is refused, not sent", async () => {
+    const { qc, result } = setup();
+    let created!: Promise<unknown>;
+    act(() => {
+      created = result.current.createEvent(coffee).catch(() => "failed");
+    });
+    await waitFor(() => expect(net.invokes).toHaveLength(1));
+    const tempId = onScreen(qc).find((e) => e.title === "Coffee with Sam")!.id;
+    const onError = vi.fn();
+    act(() => result.current.updateEvent({ id: tempId, patch: { title: "x" } }, { onError }));
+    await act(async () => net.invokes[0].answer({ error: "no iCloud account connected" }));
+    await act(async () => {
+      await created;
+    });
+    await settle();
+    expect(net.invokes).toHaveLength(1);
+    expect(onError).toHaveBeenCalled();
+  });
+
   it("a failed create takes its temporary row away", async () => {
     const { qc, result } = setup();
     let created!: Promise<unknown>;

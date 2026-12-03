@@ -17,10 +17,10 @@ const NOUN = { task: "Task", event: "Event", slot: "Slot" } as const;
 
 /** "Task added — Today · 2–3pm", said once, where the user already looks. */
 export function announceAdded(a: CaptureAdded) {
-  toast.success(`${NOUN[a.kind]} added`, { description: a.title ? `${a.title} — ${a.where}` : a.where });
+  toast.success(a.said ?? `${NOUN[a.kind]} added`, { description: a.title ? `${a.title} — ${a.where}` : a.where });
 }
 
-export default function QuickAdd({ onClose }: { onClose: () => void }) {
+export default function QuickAdd({ onClose, letThemPick = false }: { onClose: () => void; letThemPick?: boolean }) {
   // Closing is history.back() — once. Every path funnels through here.
   const closed = useRef(false);
   const rearm = useRef<number | undefined>(undefined);
@@ -50,7 +50,7 @@ export default function QuickAdd({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  return <CommandFrame onClose={close} />;
+  return <CommandFrame onClose={close} letThemPick={letThemPick} />;
 }
 
 /**
@@ -59,7 +59,7 @@ export default function QuickAdd({ onClose }: { onClose: () => void }) {
  * own hook: focus in, Tab trapped, focus restored. Escape belongs to the door
  * (it clears the line first, D-051); a press on the scrim leaves.
  */
-function CommandFrame({ onClose }: { onClose: () => void }) {
+function CommandFrame({ onClose, letThemPick }: { onClose: () => void; letThemPick: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel);
   return createPortal(
@@ -68,6 +68,8 @@ function CommandFrame({ onClose }: { onClose: () => void }) {
         <CaptureDoor
           variant="panel"
           autoFocus
+          initialKind={letThemPick ? "event" : undefined}
+          initialPick={letThemPick}
           onClose={onClose}
           onAdded={(a) => {
             announceAdded(a);

@@ -1,4 +1,4 @@
-// The iPhone's APNs device token, for background reminders (D-261).
+// The iPhone's APNs device token, for background reminders (D-262).
 //
 // iOS hands the token to the *app delegate*
 // (`application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`), and a

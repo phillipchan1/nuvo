@@ -1,8 +1,8 @@
 /**
- * Saying a reminder out loud — the OS notification, on every shell (D-261).
+ * Saying a reminder out loud — the OS notification, on every shell (D-262).
  *
  * A browser has `window.Notification`. The Mac and iOS apps run in WKWebView,
- * which has none, so until D-261 a reminder in the native apps could only ever
+ * which has none, so until D-262 a reminder in the native apps could only ever
  * be an in-app toast — invisible unless you happened to be looking at Nuvo.
  * `tauri-plugin-notification` (registered in src-tauri/src/lib.rs) installs a
  * `window.Notification` of its own that posts a real OS notification, so the

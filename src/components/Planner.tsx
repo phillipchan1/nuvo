@@ -69,6 +69,7 @@ import { EveningShutdown } from "./Rituals";
 import { useAgentContext } from "../hooks/useAgentContext";
 import { useMemory } from "../hooks/useMemory";
 import { useTrackedRef } from "../hooks/useTrackedRef";
+import { currentEventId } from "../lib/eventWriteback";
 
 export default function Planner({
   openFlow,
@@ -102,6 +103,8 @@ export default function Planner({
   // The page bar's slot, over the rail and the grid (D-208) — CalendarPane portals its PageBar here.
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   const openMemory = useCallback(() => openOverlay("memory"), [openOverlay]);
+  // The Schedule's Share times: the same ⌘K door, opened on Event → Let them pick (D-261).
+  const openShareTimes = useCallback(() => openOverlay("cmd", "times"), [openOverlay]);
 
   const { tab, calView: view, overlay, overlayId, overlaySubId, settingsSection, rung } = nav;
   const onSchedule = rung === "day";
@@ -649,7 +652,9 @@ export default function Planner({
       ? (allKnownTasks.get(overlayId) ?? allTasks.find((t) => t.id === overlayId) ?? null)
       : null;
   const openEvent: ExternalEvent | null = eventPanel
-    ? (events.find((e) => e.id === eventPanel.id) ?? null)
+    // A just-created event is opened by its temp id; once the real row lands
+    // the popover follows it there instead of closing (lib/eventWriteback).
+    ? (events.find((e) => e.id === currentEventId(eventPanel.id)) ?? null)
     : null;
   const openEventAccount = openEvent ? accounts.find((a) => a.id === openEvent.account_id) : null;
   // "Could this event be written at all", separate from "can it be written
@@ -838,6 +843,7 @@ export default function Planner({
             onConvertEventToTask={handleConvertEventToTask}
             domains={grid.domains}
             onOpenUpkeep={openUpkeep}
+            onShareTimes={openShareTimes}
           />
           </Suspense>
 
@@ -946,7 +952,7 @@ export default function Planner({
 
       {showCmd && (
         <Suspense fallback={null}>
-          <QuickAdd onClose={closeOverlay} />
+          <QuickAdd onClose={closeOverlay} letThemPick={overlayId === "times"} />
         </Suspense>
       )}
       {overlay === "search" && (

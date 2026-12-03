@@ -1,0 +1,80 @@
+/* Times links (docs/times-links.md, D-261) — the Event face's "Let them pick"
+   and the guest page at /t/<token>. */
+
+/* ── Let them pick (the capture door) ─────────────────────────────────── */
+.times-pick { display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
+.times-pick > .k-btn { justify-self: end; }
+.times-pick-sub { margin: 0; color: var(--muted); font: 400 12px/1.4 var(--font-sans); }
+.times-pick[aria-busy] .times-list { opacity: 0.6; transition: opacity 180ms; }
+.times-list { max-height: 260px; overflow-y: auto; }
+.times-personal { display: grid; gap: 6px; }
+.times-picked { flex-wrap: nowrap; justify-content: space-between; }
+.times-open { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.times-open .section-label { margin: 0; }
+.times-open .times-list { border-top: 0; max-height: 132px; }
+.times-open-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+.times-open-name { color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.times-list { display: grid; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.times-row {
+  display: grid;
+  grid-template-columns: 84px auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font: 400 12.5px/1.35 var(--font-sans);
+}
+.times-row[data-first] { border-top: 1px solid var(--line); }
+.times-row:first-child { border-top: 0; }
+.times-day { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.times-at { color: var(--ink); font-weight: 500; }
+.times-fits { color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.times-url {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ── The guest page ───────────────────────────────────────────────────── */
+/* The owner's photo and line, under the statement — personal, not chrome. */
+.times-note { display: flex; align-items: flex-start; gap: 14px; margin: 0; max-width: 44ch; }
+.times-note-face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.times-note-initial {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 18px/1 var(--font-sans);
+}
+.times-note-text { margin: 0; padding-top: 2px; color: var(--ink); font: 400 17px/1.45 var(--font-sans); overflow-wrap: anywhere; }
+.times-days { display: grid; gap: 16px; max-height: min(52vh, 420px); overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+/* A day per row: its name, then its times — one time a day must not cost a screen. */
+.times-days { gap: 8px; }
+.times-daygroup { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
+.times-daygroup .section-label { margin: 0; white-space: nowrap; }
+.times-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.times-grid .k-btn { height: 44px; justify-content: center; }
+.times-stage-block { background: color-mix(in srgb, var(--slot) 32%, var(--panel)); }
+.times-stage-block[data-picked] {
+  background: color-mix(in srgb, var(--slot) 55%, var(--panel));
+  box-shadow: inset 0 0 0 1.5px var(--slot);
+}
+@media (max-width: 767px) {
+  .times-note { gap: 12px; }
+  .times-note-face { width: 40px; height: 40px; }
+  .times-note-text { font-size: 15px; }
+  .times-pick > .k-btn { justify-self: stretch; }
+  .times-list { max-height: none; }
+  .times-row { min-height: 44px; }
+  .times-days { max-height: none; overflow: visible; }
+}

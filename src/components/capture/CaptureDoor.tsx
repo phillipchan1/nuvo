@@ -45,6 +45,7 @@ import TaskComposer, { type TaskComposerHandle } from "../tasks/TaskComposer";
 import EventComposer, { eventSeed, useWritableAccounts, type EventComposerHandle } from "../mobile/EventComposer";
 import { dateAtMinutes } from "../mobile/canvasTap";
 import { span } from "../mobile/dayPlan";
+import TimesPick, { type TimesPickHandle } from "../times/TimesPick";
 
 export type CaptureKind = "task" | "event" | "slot";
 
@@ -54,6 +55,8 @@ export interface CaptureAdded {
   title: string;
   /** Where it went: "Inbox", "Today · 2–3pm", "Fri Sep 26 · 9–11am · repeats". */
   where: string;
+  /** The headline, when it isn't "<Kind> added" — a times link adds nothing yet. */
+  said?: string;
 }
 
 const KINDS: { id: CaptureKind; label: string }[] = [
@@ -116,6 +119,8 @@ export interface CaptureDoorProps {
   /** Words a dismissed door was holding — the phone keeps an unsent line
    *  through a stray scrim tap. Only the words: the face re-reads them. */
   initialText?: string;
+  /** Open the Event face on "Let them pick" — the Schedule's Share times (D-261). */
+  initialPick?: boolean;
   /** Every change to the line, so a host can hold it past a dismiss. */
   onTextChange?: (text: string) => void;
 }
@@ -131,6 +136,7 @@ export default function CaptureDoor({
   fieldRef,
   autoFocus,
   initialText = "",
+  initialPick = false,
   onTextChange,
 }: CaptureDoorProps) {
   const panel = variant === "panel";
@@ -151,6 +157,9 @@ export default function CaptureDoor({
   const [error, setError] = useState<string | null>(null);
   const composerRef = useRef<TaskComposerHandle>(null);
   const eventRef = useRef<EventComposerHandle>(null);
+  const timesRef = useRef<TimesPickHandle>(null);
+  // The Event face's When: a time you set, or times they pick from (D-261).
+  const [letThemPick, setLetThemPick] = useState(initialPick);
   const localField = useRef<HTMLInputElement | null>(null);
   const field = fieldRef ?? localField;
 
@@ -255,7 +264,8 @@ export default function CaptureDoor({
 
   const submit = async () => {
     if (kind === "event") {
-      eventRef.current?.submit();
+      if (letThemPick) timesRef.current?.submit();
+      else eventRef.current?.submit();
       return;
     }
     const raw = body();
@@ -465,10 +475,11 @@ export default function CaptureDoor({
         fieldRef={field}
         variant="field"
         context={context}
-        placeholder={kind === "event" ? "What’s happening?" : kind === "slot" ? "What is this time for?" : "What needs doing?"}
+        placeholder={kind === "event" && letThemPick ? "Sam 30m or 1h next two weeks" : kind === "event" ? "What’s happening?" : kind === "slot" ? "What is this time for?" : "What needs doing?"}
         aria-label="Capture a task, event or slot"
         enterKeyHint={kind === "event" ? "next" : "done"}
         enterDisabled
+        hideChips={kind === "event" && letThemPick}
         initialText={initialText}
         onTextChange={(v) => {
           setText(v);
@@ -525,6 +536,21 @@ export default function CaptureDoor({
 
       {kind === "event" && (
         <div className="cd-event">
+          {row(
+            "When",
+            <div role="group" aria-label="When" className="contents">
+              {choice("At a time", !letThemPick, () => setLetThemPick(false), "at")}
+              {choice("Let them pick", letThemPick, () => setLetThemPick(true), "pick")}
+            </div>,
+          )}
+          {letThemPick ? (
+            <TimesPick
+              ref={timesRef}
+              text={text}
+              size={ctlSize}
+              onDone={(s) => onAdded({ kind: "event", title: s.title, where: s.where, said: "Times link copied" })}
+            />
+          ) : (
           <EventComposer
             ref={eventRef}
             title={eventTitle}
@@ -541,6 +567,7 @@ export default function CaptureDoor({
               });
             }}
           />
+          )}
         </div>
       )}
 
