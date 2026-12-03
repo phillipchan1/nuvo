@@ -209,20 +209,31 @@ export interface ReadAsk extends OfferAsk {
   spanLabel: string;
   /** Whether the sentence named any length, or the default was used. */
   saidLength: boolean;
-  /** The words that were neither a length nor a span — the meeting's name. */
+  /** The words before "with" that were neither a length nor a span — the
+   *  meeting's name ("coffee with Ana" → "coffee"). */
   rest: string;
-  /** Who it's for, when the sentence says: "with Ana" → Ana, or a lone name
-   *  ("Sam") → Sam. The guest page greets them by it. Empty when unsure — a
-   *  wrong name is worse than none. */
+  /** Who it's for, when the sentence says: "with Ana" / "with ana" → Ana, or a
+   *  lone capitalised name ("Sam") → Sam. The guest page greets them by it.
+   *  Empty when unsure — a wrong name is worse than none. */
   forName: string;
+  /** The line to the guest, when the sentence carries one: whatever follows
+   *  the name ("1h with esther lets talk through hoshiland"), or anything in
+   *  quotes, which wins. Empty when it says nothing past the name. */
+  message: string;
 }
 
-/** "with Ana" → "Ana"; a rest that is one capitalised word → that word. */
+const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+const NAME = "[\\p{L}][\\p{L}'’-]*";
+// A second name word is taken only when it was written capitalised
+// ("with Esther Chan"); "with esther lets talk" is one name and a message.
+const WITH_RE = new RegExp(`(?:^|\\s)[Ww]ith\\s+(${NAME})(?:\\s+(\\p{Lu}[\\p{L}'’-]*))?(?=\\s|$)`, "u");
+
+/** "with Ana" / "with ana" → "Ana"; a rest that is one capitalised word → that word. */
 export function forNameOf(rest: string): string {
-  const withM = /\bwith\s+([A-Z][\p{L}'’-]*)/u.exec(rest);
-  if (withM) return withM[1];
+  const m = WITH_RE.exec(rest);
+  if (m) return [m[1], m[2]].filter(Boolean).map(capital).join(" ");
   const words = rest.split(/\s+/).filter(Boolean);
-  return words.length === 1 && /^[A-Z][\p{L}'’-]*$/u.test(words[0]) ? words[0] : "";
+  return words.length === 1 && /^\p{Lu}[\p{L}'’-]*$/u.test(words[0]) ? words[0] : "";
 }
 
 const NUM_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 };
@@ -242,7 +253,13 @@ const LENGTH_RE =
 
 /** Read lengths and a span from free text. `todayISO` is the owner's today. */
 export function readOfferAsk(text: string, todayISO: string): ReadAsk {
-  let rest = ` ${text} `;
+  // A quoted line is the message as written — taken out before anything else
+  // reads the sentence, so a length or a "next week" inside it stays put.
+  let quoted = "";
+  let rest = ` ${text} `.replace(/["“”]([^"“”]+)["“”]/u, (_m, q: string) => {
+    quoted = q.trim();
+    return " ";
+  });
   const durations: number[] = [];
   rest = rest.replace(LENGTH_RE, (_m, half, h, _hu, m) => {
     if (half) durations.push(30);
@@ -293,12 +310,24 @@ export function readOfferAsk(text: string, todayISO: string): ReadAsk {
     weekends = true;
     return " ";
   });
+  // "… with <name> <the rest>": before is the meeting's name, the name is who
+  // it's for, and what follows is the line to them.
+  let after = "";
+  let forName = "";
+  const w = WITH_RE.exec(rest);
+  if (w) {
+    forName = [w[1], w[2]].filter(Boolean).map(capital).join(" ");
+    after = rest.slice(w.index + w[0].length).replace(/\s+/g, " ").trim().replace(/^[,:;—–-]+\s*/, "");
+    rest = rest.slice(0, w.index);
+  }
   // Connective words the span and lengths leave behind.
   rest = rest
     .replace(/\b(?:i need|need|i want|meeting of|for|sometime|some time|or|and|in|within|the|a|an)\b/gi, " ")
     .replace(/[,·]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  if (!w) forName = forNameOf(rest);
+  const message = quoted || (after ? capital(after) : "");
 
   const lengths = [...new Set(durations.filter((d) => d >= 10 && d <= 480))].sort((a, b) => a - b);
   return {
@@ -309,7 +338,8 @@ export function readOfferAsk(text: string, todayISO: string): ReadAsk {
     weekends,
     spanLabel,
     rest,
-    forName: forNameOf(rest),
+    forName,
+    message: message.slice(0, 280),
   };
 }
 
