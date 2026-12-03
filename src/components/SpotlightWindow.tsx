@@ -223,7 +223,7 @@ export default function SpotlightWindow() {
           <span className="k-spotlight-ok" aria-hidden>
             <Icon name="check" size={16} strokeWidth={2.25} />
           </span>
-          <h2>{added.kind === "task" ? "Task" : added.kind === "event" ? "Event" : "Slot"} added</h2>
+          <h2>{added.said ?? <>{added.kind === "task" ? "Task" : added.kind === "event" ? "Event" : "Slot"} added</>}</h2>
           {added.title && <p className="line-clamp-2">{added.title}</p>}
           <p className="k-spotlight-where">{added.where}</p>
         </div>

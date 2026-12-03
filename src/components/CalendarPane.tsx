@@ -347,6 +347,7 @@ function CalendarPane({
   barSlot,
   domains = [],
   onOpenUpkeep,
+  onShareTimes,
   plan,
 }: {
   view: CalView;
@@ -437,6 +438,8 @@ function CalendarPane({
   /** Domains offered on the Slot create dialog (standing "domain slots"). */
   domains?: Array<{ id: string; name: string; color: string }>;
   onOpenUpkeep?: () => void;
+  /** Share times — the capture door on Event → Let them pick (D-261). */
+  onShareTimes?: () => void;
   /** Plan the week, drawn over this calendar (docs/plan-the-week-v2.md §4). */
   plan?: PlanOverlay | null;
 }) {
@@ -5305,6 +5308,13 @@ function CalendarPane({
           <>
             {/* Only while you're away from home (the phone hides it too). */}
             <TimeZoneChip now={now} hideAtHome />
+            {/* Where you stand when you wonder "when could we meet?" — the
+                same capture door, opened on Event → Let them pick (D-261). */}
+            {onShareTimes && (
+              <Button icon={<Icon name="calendar" size={14} />} onClick={onShareTimes} title="Send someone a few times to pick from">
+                Share times
+              </Button>
+            )}
             {memory && rhythmOn && view !== "board" && !isYear && (
               <Button
                 ref={rhythmBtnRef}

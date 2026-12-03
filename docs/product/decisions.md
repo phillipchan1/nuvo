@@ -10213,3 +10213,39 @@ account's quirk (P16), any user who clears a date on a tagged task hits it.
 *Status: built and tested (`tests/resting-status.test.ts`, capture and restore cases). Typecheck
 green. Agent half changes `create_task` status for domain-only tasks — not yet run through
 `npm run eval:gate`.*
+
+**D-261 · 2026-12-02 · Times links: "Let them pick" is the Event face's other When, and a link never offers time the week's plan is holding.**
+D8 (*"getting this on the calendar means three messages and a guess"*) was half answered: D-069
+covered *I know the time*; nothing covered *they have to choose*. The ask arrived the Calendly way
+("a link with my next availabilities") and was anchored before it was built. What we built is
+smaller than Calendly on purpose:
+
+- **The door is the capture door, not a new place.** ⌘K · ⌥Space · the phone's ＋ → **Event** →
+  **When: At a time | Let them pick**. The same sentence that makes an event ("Sam 30m or 1h next
+  two weeks") makes the ask; `readOfferAsk` (kernel) reads lengths and span out of it, the rest is
+  the meeting's name. On desktop the Schedule's bar carries **Share times**, which opens that same
+  door preset — ⌘K alone was too hidden for the way in, and the Schedule is where you stand when
+  you wonder when you could meet. A labelled button, not a second ＋. ↵ copies the link (phone: a receipt with **Share link**). No spine item, no
+  Settings section, no event types. The chat that the first spec assumed is gone (D-201); this is
+  why the door moved.
+- **Which times is one rule, server-side** — `offerTimes` over `busyIntervalsFor` (the same busy
+  rule `/api/day` reads). Weekdays inside working hours, 15 min clear either side, ≥12h out, on the
+  half hour, ≤2 a day, ≤8 total, spread round-robin across the span. **Slots are held back and
+  counted** ("Kept 3h clear for the week's plan") — free is not spare.
+- **Fresh at open and at book.** The guest page re-checks every time against the owner's busy and
+  Slots; a time taken since simply isn't there. Booking claims the row first (one booking per
+  link), then writes through the composer's own Google create path with the guest as attendee;
+  if the write fails the claim is released.
+- **Private by construction (O4).** The page shows the owner's first name, the lengths and the
+  offered times — nothing else. The token is 128-bit and only its SHA-256 is stored.
+
+**Anchor.** Closes the other half of **D8**; touches **W4**. Strains **P5** (it's a form for the
+guest — two fields and an optional note) and **P12** in spirit (a stranger acts on your calendar;
+mitigated: they can only pick from times you approved, once). Four no's: no pool (the link is
+spent or expired, never a list to tend); one new name, defined (*times link*, not "slots" or
+"availability"); works on messy data — an unset working day falls back to 8–4:30 and the face
+says so; not one operator's habit — anyone with a Google calendar can use it.
+**Not in v1:** holds on the Schedule for sent links, standing/reusable links, Apple/iCloud write,
+rate limiting beyond the 128-bit token, an MCP tool. *Status: built on
+`claude/times-links`; driven end to end against the local Worker; booking's Google write not yet
+exercised (needs a real account). Table not yet in production.*

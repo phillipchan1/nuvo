@@ -1004,3 +1004,29 @@ CREATE TABLE IF NOT EXISTS public.task_source_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, kind, external_id)
 );
+
+-- ── Times links (D-261): a guest picks one of the times you approved ─────────
+-- One row per link. The token is never stored, only its SHA-256 (hex). `times`
+-- is the list the owner approved: [{startISO, localDate, durations}]. Spent on
+-- the first booking (`booked_at`), dead after `expires_at` or `cancelled_at`.
+CREATE TABLE IF NOT EXISTS public.times_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  owner_name TEXT NOT NULL DEFAULT '',
+  durations INTEGER[] NOT NULL,
+  times JSONB NOT NULL,
+  time_zone TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  cancelled_at TIMESTAMPTZ,
+  booked_at TIMESTAMPTZ,
+  booked_start TIMESTAMPTZ,
+  booked_minutes INTEGER,
+  guest_name TEXT,
+  guest_email TEXT,
+  booked_event_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS times_links_user_open_idx ON public.times_links (user_id, expires_at)
+  WHERE booked_at IS NULL AND cancelled_at IS NULL;
