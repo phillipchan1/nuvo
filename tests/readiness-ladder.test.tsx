@@ -5,7 +5,7 @@
  *  · The kernel's rules, which the app's crown AND the agent read:
  *    `dayReadiness` (what closes today), `movingInitiativeIds` (which bets make
  *    work significant), `fitsCapacity` (when a week fits), `quarterStartISO`.
- *  · `readDay` — "Done at 3:04pm, 1h 56m of your day back".
+ *  · `readDay` — "Done at 3:04pm".
  *  · The deck marks (Ready · Fits · Shipped; Ready · On a week · Moving).
  *  · The kit parts draw nothing celebratory on mount — motion only on a
  *    transition they watched — and every mark label carries its definition.
@@ -22,7 +22,7 @@ import {
   movingInitiativeIds,
   quarterStartISO,
 } from "../supabase/functions/_shared/planningRules";
-import { MARK_DEFS, initiativeDeckMarks, marksReady, projectDeckMarks, readDay, spanWords } from "../src/lib/marks";
+import { MARK_DEFS, initiativeDeckMarks, marksReady, projectDeckMarks, readDay } from "../src/lib/marks";
 import { DayCrown, FinishRing, MarkSet, Stop } from "../src/components/kit/Readings";
 import RestDeck from "../src/components/plan/RestDeck";
 import type { ReadyCard } from "../src/lib/readyCards";
@@ -164,18 +164,12 @@ function task(o: Partial<Task> & { id: string }): Task {
   } as Task;
 }
 
-describe("readDay — the hour you got back", () => {
-  it("closed at 3:04pm on a 5pm day is 1h 56m back", () => {
+describe("readDay — today's own tasks", () => {
+  it("closes at the moment the last task is done", () => {
     const at = new Date(2026, 10, 17, 15, 4);
-    const d = readDay([task({ id: "a", status: "done", completed_at: at.toISOString() })], 17 * 60);
+    const d = readDay([task({ id: "a", status: "done", completed_at: at.toISOString() })]);
     expect(d.closed).toBe(true);
-    expect(d.backMins).toBe(116);
-    expect(spanWords(d.backMins!)).toBe("1h 56m");
-  });
-
-  it("closed after the working day: no time back is claimed", () => {
-    const at = new Date(2026, 10, 17, 19, 0);
-    expect(readDay([task({ id: "a", status: "done", completed_at: at.toISOString() })], 17 * 60).backMins).toBeNull();
+    expect(d.closedAtDate?.getTime()).toBe(at.getTime());
   });
 
   it("orders timed tasks by the clock, untimed after", () => {
@@ -282,13 +276,13 @@ describe("Readings kit parts", () => {
     expect(celebrate.bump).toHaveBeenCalledTimes(1);
   });
 
-  it("the day says the hour you got back", () => {
+  it("the day says when it closed, and claims no free time (D-262)", () => {
     render(
       <DayCrown
-        day={{ total: 2, done: 2, closed: true, closedAt: null, closedAtDate: new Date(2026, 10, 17, 15, 4), backMins: 116, tasks: [] }}
+        day={{ total: 2, done: 2, closed: true, closedAt: null, closedAtDate: new Date(2026, 10, 17, 15, 4), tasks: [] }}
       />,
     );
-    expect(screen.getByText("Done at 3:04pm. 1h 56m of your day back.")).toBeTruthy();
+    expect(screen.getByText("Done at 3:04pm.")).toBeTruthy();
   });
 
   it("the finish ring steps on a finish, closes once at its tier, and is quiet on mount and undo (D-231)", () => {
@@ -309,7 +303,7 @@ describe("Readings kit parts", () => {
 
   it("the day's ring offers what still needs a time, and only while open", () => {
     const run = vi.fn();
-    const day = { total: 3, done: 1, closed: false, closedAt: null, closedAtDate: null, backMins: null, tasks: [] };
+    const day = { total: 3, done: 1, closed: false, closedAt: null, closedAtDate: null, tasks: [] };
     const { rerender } = render(<DayCrown day={day} loose={{ n: 2, run }} />);
     fireEvent.click(screen.getByRole("button", { name: "2 need a time" }));
     expect(run).toHaveBeenCalled();

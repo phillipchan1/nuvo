@@ -495,7 +495,7 @@ export default function KitHarness() {
 }
 
 /** The readings (D-209), live: press "Finish" to fill the next piece and watch
- *  the ladder — a Shaped click, a Scheduled close, the day's stop and its hour back. */
+ *  the ladder — a Shaped click, a Scheduled close, the day's stop. */
 function ReadingsDemo() {
   const [n, setN] = useState(3);
   const piece = (on: boolean, color: string): MarkPiece => ({ state: on ? "fill" : "empty", color });
@@ -505,7 +505,6 @@ function ReadingsDemo() {
     closed: n >= 5,
     closedAt: null,
     closedAtDate: n >= 5 ? new Date(new Date().setHours(15, 4, 0, 0)) : null,
-    backMins: n >= 5 ? 116 : null,
     tasks: [],
   };
   const marks: Mark[] = [

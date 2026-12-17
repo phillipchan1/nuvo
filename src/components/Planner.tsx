@@ -38,7 +38,6 @@ import { useRepairApply, useRepairs } from "./plan/repairActs";
 import { repairLineText } from "./plan/RepairLine";
 import { useReady } from "./plan/useReadyCards";
 import { useOfferChoice, useOfferPreview } from "../lib/offerPreview";
-import { readDay } from "../lib/marks";
 import { toBusyBlocks } from "../lib/now";
 import { createPortal } from "react-dom";
 import { useFocus } from "../hooks/useFocus";
@@ -383,26 +382,6 @@ export default function Planner({
     () => (focus?.mode === "on" ? toBusyBlocks(events as ExternalEvent[], todayTasksForRail, settings?.hidden_calendar_ids ?? []) : []),
     [focus, events, todayTasksForRail, settings?.hidden_calendar_ids],
   );
-  // The day (D-209), read once here for the grid: closed before the working day
-  // ends, the rest of it is drawn as yours. (The rail reads the same tasks.)
-  const workEnd = settings?.work_end_minutes ?? 990;
-  // Keyed on the two times, not the task array: the array is rebuilt on every
-  // navigation, and a new band object makes FullCalendar drop and re-add the
-  // event — a full re-measure of the grid (`npm run perf` caught 170 forced
-  // layouts per page switch).
-  const yoursSpan = useMemo(() => {
-    const d = readDay(todayTasksForRail, workEnd);
-    if (!d.closed || !d.closedAtDate || !d.backMins) return null;
-    const end = new Date(d.closedAtDate);
-    end.setHours(0, workEnd, 0, 0);
-    return `${d.closedAtDate.getTime()}|${end.getTime()}`;
-  }, [todayTasksForRail, workEnd]);
-  const yoursBand = useMemo(() => {
-    if (!yoursSpan) return null;
-    const [a, b] = yoursSpan.split("|").map(Number);
-    return { start: new Date(a), end: new Date(b) };
-  }, [yoursSpan]);
-
   // The grid's colours and names, keyed by id, built from the vertical's
   // DIRECTORY — a snapshot that only moves when a name, hue or parent does. They
   // were callbacks over the whole vertical, which is rebuilt on every task write
@@ -801,7 +780,6 @@ export default function Planner({
         <div className="relative flex min-h-0 min-w-[420px] flex-1">
           <Suspense fallback={<div className="min-h-0 flex-1" />}>
           <CalendarPane
-            yours={yoursBand}
             learned={learned}
             onOpenMemory={openMemory}
             rhythm={rhythmOn}

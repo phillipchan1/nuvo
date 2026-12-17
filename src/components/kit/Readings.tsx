@@ -7,7 +7,7 @@
 //   MarkSet    three dials side by side — shaped · given time · the run — each
 //              label carrying its definition, and under it what's left, which
 //              is the button that opens it
-//   DayCrown   "Today." — the day's bar, and the hour you got back
+//   DayCrown   "Today." — the day's bar, and when it closed
 //
 // Motion only on a transition this part watched happen (never on mount, so a
 // page opening is still), transform and opacity only (lib/celebrate.ts).
@@ -16,7 +16,7 @@ import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { advanceSegment, play, reachArrivalDelay } from "../../lib/motion";
 import { bump, closeDial, closeRing, dropStop, pop, stepRing, type FinishTier } from "../../lib/celebrate";
 import { haptic } from "../../lib/haptics";
-import { MARK_DEFS, markTitle, spanWords, type DayRead, type Mark, type MarkKey, type MarkPiece } from "../../lib/marks";
+import { MARK_DEFS, markTitle, type DayRead, type Mark, type MarkKey, type MarkPiece } from "../../lib/marks";
 import { cx } from "./cx";
 
 /** The previous value, or null on the first render. */
@@ -415,8 +415,8 @@ export const UnitCrown = memo(function UnitCrown({
 });
 
 /** The day (D-209, D-231): today's own tasks as a finish ring — scheduled
- *  outside, done inside — closed the moment the last one is, with the hour you
- *  got back. */
+ *  outside, done inside — closed the moment the last one is, with the time it
+ *  closed. */
 export const DayCrown = memo(function DayCrown({
   day,
   next,
@@ -433,9 +433,7 @@ export const DayCrown = memo(function DayCrown({
   const timed = day.tasks.filter((t) => t.start_time || t.slot_id || t.status === "done").length;
   const said = day.closed
     ? day.closedAtDate
-      ? day.backMins
-        ? `Done at ${clock(day.closedAtDate)}. ${spanWords(day.backMins)} of your day back.`
-        : `Done at ${clock(day.closedAtDate)}.`
+      ? `Done at ${clock(day.closedAtDate)}.`
       : "Done."
     : next
       ? `Next: ${next}`

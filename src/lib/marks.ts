@@ -169,8 +169,6 @@ export function movingIds(d: Pick<VerticalData, "initiatives">, now: Date): stri
 export interface DayRead extends DayReadiness {
   /** the closing moment, as a Date (null until closed) */
   closedAtDate: Date | null;
-  /** minutes of the working day still ahead when it closed — "of your day back" */
-  backMins: number | null;
   /** today's own tasks, earliest first (timed by start, then untimed) */
   tasks: Task[];
 }
@@ -184,8 +182,8 @@ const byClock = (a: string | null, b: string | null) =>
   a === b ? 0 : a == null ? 1 : b == null ? -1 : new Date(a).getTime() - new Date(b).getTime();
 
 /** Today's read from the tasks the rail already lists for today (slot children
- *  included). `workEndMins` is the user's working-day end (Settings). */
-export function readDay(today: readonly Task[], workEndMins: number): DayRead {
+ *  included). It knows tasks, not meetings, so it claims no free time (D-262). */
+export function readDay(today: readonly Task[]): DayRead {
   const r = dayReadiness(
     today.map((t) => ({
       id: t.id,
@@ -200,12 +198,7 @@ export function readDay(today: readonly Task[], workEndMins: number): DayRead {
     .filter(ownToday)
     .sort((a, b) => byClock(a.start_time, b.start_time) || a.sort_order - b.sort_order);
   const closedAtDate = r.closedAt ? new Date(r.closedAt) : null;
-  let backMins: number | null = null;
-  if (closedAtDate) {
-    const at = closedAtDate.getHours() * 60 + closedAtDate.getMinutes();
-    backMins = workEndMins - at > 0 ? workEndMins - at : null;
-  }
-  return { ...r, closedAtDate, backMins, tasks };
+  return { ...r, closedAtDate, tasks };
 }
 
 /** The day's next task: the first undone one whose time is still ahead or

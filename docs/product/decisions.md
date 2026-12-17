@@ -10255,3 +10255,22 @@ a small design job. A picked illustration is the next step only if the photo isn
 rate limiting beyond the 128-bit token, an MCP tool. *Status: built on
 `claude/times-links`; driven end to end against the local Worker; booking's Google write not yet
 exercised (needs a real account). Table not yet in production.*
+
+---
+
+**D-262 · 2026-12-16 · A closed day says when it closed, and nothing else.** *(Asked by the operator
+over a screenshot of a Wednesday: "i see this calendar event Yours… totally confused what it is can't
+click it.")*
+
+→ **The Yours band is removed**, and so is "1h 56m of your day back" on the rail and "· 1h 56m back"
+on the phone. Both amend **D-209**; the ring, the stop and "Done at 3:04pm." stay.
+- On the grid it was drawn as a titled box, so it read as an event that did nothing when clicked.
+- Both ran from the last completion to the end of working hours and never looked at the calendar, so
+  a day booked with meetings until 5 was called free.
+
+→ **Rejected:** drawing the band only over gaps between meetings. It fixes the false claim and leaves
+a scatter of boxes that still look like events; open time is already visible as open time.
+
+**Anchor.** **D1 · D7** keep their answer (the day closes); strains **P9** less than before. Four
+no's: no pool, one name retired (*Yours*), nothing new. *Status: built on `claude/remove-yours`.*
+

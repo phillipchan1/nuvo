@@ -52,7 +52,6 @@ import { mondayOf } from "../../supabase/functions/_shared/planningRules.ts";
 import { bump } from "../lib/celebrate";
 import { haptic } from "../lib/haptics";
 import { dayNextTask, marksReady, movingIds, readDay, weekMarks } from "../lib/marks";
-import { useSettings } from "../hooks/useSettings";
 import type { Slot, Task } from "../lib/types";
 import type { CrownLineData } from "../lib/crownLine";
 import { useTaskListKeys, type TaskListKeyActs } from "./tasks/useTaskListKeys";
@@ -163,9 +162,7 @@ export default function WeekPanel({
   // Right-click a project for its lifecycle acts — the same menu every other
   // surface wears.
   const recordMenu = useRecordContextMenu();
-  const { settings } = useSettings();
-  const workEnd = settings?.work_end_minutes ?? 990;
-  const day = useMemo(() => (today ? readDay(today, workEnd) : null), [today, workEnd]);
+  const day = useMemo(() => (today ? readDay(today) : null), [today]);
   // The readings (D-209): the week's three marks. Memoized on the read model —
   // Ready runs each project's pace math, and this panel re-renders on every
   // range change (week travel measured a 51ms block without it).
@@ -376,7 +373,7 @@ export default function WeekPanel({
           (Plan the week · The plan · Review) sits at the eyebrow's end (D-252). */}
       <div className="crown-readings" data-crown="">
         {/* The day (D-209): today's own tasks, closed the moment the last one
-            is — at 3pm or whenever — with the hour you got back. The rail's
+            is — at 3pm or whenever — and says when. The rail's
             hero; the week reads under it so a good day never waits for Friday. */}
         {!dayOutside && day && day.total > 0 && <DayCrown day={day} next={nextLine} />}
         <div className="crown-week">
@@ -797,9 +794,7 @@ export function RailDay({
   /** today's blocks, so a task inside one ends when its block does */
   slots?: readonly Slot[];
 }) {
-  const { settings } = useSettings();
-  const workEnd = settings?.work_end_minutes ?? 990;
-  const day = useMemo(() => readDay(today, workEnd), [today, workEnd]);
+  const day = useMemo(() => readDay(today), [today]);
   // what has no time yet — the ring's outer arc short of closing (D-231)
   const loose = day.tasks.filter((t) => t.status !== "done" && !t.start_time && !t.slot_id);
   if (day.total === 0) return null;
