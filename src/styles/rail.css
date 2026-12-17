@@ -1064,21 +1064,6 @@ html:root .rest-deck-all:focus-visible { outline: none; box-shadow: 0 0 0 2px va
 .rail-tabs > .k-fold { align-self: center; margin-left: -4px; }
 .crown-line-solo { padding: 8px 16px 10px; border-bottom: 1px solid var(--line-1); }
 
-/* The day closed (D-209): the rest of the working day on the grid, said once. */
-.fc .fc-bg-event.evt-yours {
-  background: color-mix(in srgb, var(--slot) 9%, transparent) !important;
-  border-top: 1.5px solid var(--slot);
-  opacity: 1;
-}
-.fc .fc-bg-event.evt-yours .fc-event-title {
-  margin: 4px 6px;
-  color: var(--slot);
-  font: 700 10px/1 var(--font-sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-style: normal;
-}
-
 /* Other times (D-216, R13): always beside a time offer, quiet — the second
    answer is available, not advertised. It is the kit's ghost button, unstyled
    here; on a crowded task row it is a ⋯ whose name and tooltip say "Other times". */

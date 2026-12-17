@@ -71,7 +71,7 @@ import MobileTaskSheet from "./MobileTaskSheet";
 import { useWeekCommitAct } from "../tasks/TaskActionsMenu";
 import { MobileOpenTaskContext } from "./openTask";
 import MobileEventSheet, { type CalendarTap } from "./MobileEventSheet";
-import { readDay, spanWords } from "../../lib/marks";
+import { readDay } from "../../lib/marks";
 import { haptic } from "../../lib/haptics";
 
 const MemoryPage = lazy(() => import("../memory/MemoryPage"));
@@ -322,8 +322,8 @@ export default function MobileShell() {
   const { data: todayTasks = [], isPending: todayPending } = useDayTasks(today);
   // The day (D-209): today's own tasks, closed the moment the last one is.
   // On the Calendar's "Today" the top bar's hero earns its stop and the fact
-  // says the hour you got back — the phone's version of the rail's day crown.
-  const day = useMemo(() => readDay(todayTasks, settings?.work_end_minutes ?? 990), [todayTasks, settings?.work_end_minutes]);
+  // says when it closed — the phone's version of the rail's day crown.
+  const day = useMemo(() => readDay(todayTasks), [todayTasks]);
   const dayWasClosed = useRef<boolean | null>(null);
   useEffect(() => {
     if (todayPending) return;
@@ -334,7 +334,7 @@ export default function MobileShell() {
     if (!calHero || calHero.hero !== "Today" || day.total === 0) return calHero;
     if (!day.closed) return { ...calHero, stop: false };
     const at = day.closedAtDate ? day.closedAtDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : null;
-    const fact = at ? `Done at ${at}${day.backMins ? ` · ${spanWords(day.backMins)} back` : ""}` : "Done";
+    const fact = at ? `Done at ${at}` : "Done";
     return { ...calHero, stop: true, fact, factAccent: true };
   }, [calHero, day]);
   const { data: weekTasks = [], isPending: weekQueryPending } = useSprintTasks(vertical.sprint?.id ?? null);

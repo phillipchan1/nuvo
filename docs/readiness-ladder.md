@@ -2,7 +2,7 @@
 
 **Status: shipped 2026-11-14 (D-209), with the deviations in §7. Amended 2026-11-15 (D-219): the
 marks are dials, not bars of pieces — one colour, the words for what's left under each — and the week
-is named, not dated.** Prototype
+is named, not dated. Amended 2026-12-16 (D-262): no Yours band, no hours-back claim.** Prototype
 (private, example data): [Nuvo Readiness](https://claude.ai/artifact/VrHP29PAmat3gQCrrPbs11). It has
 Schedule, Rail, Projects, Initiatives, Phone, Celebrate and Grammar tabs, with a Quiet/Played switch
 that shows D-203's restraint beside this.
@@ -45,8 +45,8 @@ holds the stop back.
 
 **The day sits above them all.** "Today" is the Schedule rail's hero (and the phone's top bar on
 the Calendar's Today): one bar of today's own tasks. It **closes the moment the last one is done**,
-at whatever hour. The reward is the hour: **"Done at 3:04pm. 1h 56m of your day back."**, and the
-rest of the working day is drawn on the grid as a band marked **Yours**.
+at whatever hour, and says when: **"Done at 3:04pm."** It claims no free time and draws nothing on
+the grid: the read knows tasks, not meetings (D-262 removed the *Yours* band and "of your day back").
 
 Every label carries its definition (`MARK_DEFS`): on hover through the app's styled tooltip, on
 keyboard focus, and inline on a tap where there is no hover.
@@ -74,7 +74,7 @@ The decks wear the same shape: a title that earns its stop, three marks, and the
 |---|---|---|---|
 | **Ready** | a Ready mark closes | the piece pops in; the label takes a check. No sweep: shaping is upkeep | light |
 | **Placed / Fits / On a week** | a "given time" mark closes | one sweep across the bar | medium |
-| **Day** | the last of today's tasks is done | the bar sweeps and rings, the ember stop drops onto "Today" with eight sparks, the hour you got back rises in, and the grid draws **Yours** | success |
+| **Day** | the last of today's tasks is done | the bar sweeps and rings, the ember stop drops onto "Today" with eight sparks and the closing time rises in | success |
 | **Week** | the week's Ready and Placed both close | "This week." earns its stop | — |
 | **Shipped** | a project ships | **the Seal**: a "Shipped" stamp slams onto its crown row (or the deck's Shipped mark). Toward a *moving* bet the target also jolts and an ember ring opens; toward none, the stamp alone | success |
 

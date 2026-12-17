@@ -5,7 +5,7 @@
 .times-pick { display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
 .times-pick > .k-btn { justify-self: end; }
 .times-pick-sub { margin: 0; color: var(--muted); font: 400 12px/1.4 var(--font-sans); }
-.times-pick[aria-busy] .times-list { opacity: 0.6; transition: opacity 180ms; }
+.times-pick[aria-busy] > .times-list { opacity: 0.6; transition: opacity 180ms; }
 .times-list { max-height: 260px; overflow-y: auto; }
 .times-personal { display: grid; gap: 6px; }
 .times-picked { flex-wrap: nowrap; justify-content: space-between; }

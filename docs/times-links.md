@@ -32,9 +32,12 @@ with their details already filled, so booking is a time and one tap.
    (*30 min or 1 hour · next two weeks · weekdays 8am–4:30pm*) and one below
    (*Kept 3h clear for the week's plan*). The parse chips under the line hide — the sentence is an
    ask here, not a when.
-3. **Make it theirs.** **For** is filled from the sentence ("with Ana" → Ana, a lone "Sam" → Sam)
-   and suggests matching **contacts** (the composer's own lookup — Google · Apple · Met before);
-   picking one stores their name and address. **Message** is one optional line in your words.
+3. **Make it theirs — usually by saying it.** *"1h with esther lets talk through hoshiland"* fills
+   **For** (Esther) and **Message** (*Lets talk through hoshiland*) as you type; when exactly one
+   **contact** answers to the name (the composer's own lookup — Google · Apple · Met before), it
+   resolves to them — *Esther Chan*, her address filled, × to keep a bare name. Two Esthers stay a
+   choice of suggestions. Either field can still be typed in; once touched, it stops following
+   the sentence.
 4. **↵ — Copy link.** On a desk the link goes to the clipboard and the door closes (*Times link
    copied*). On a phone **Make link** shows the link with **Share link** (a share sheet needs a
    fresh tap). Nothing exists server-side until this step.
@@ -52,7 +55,12 @@ with their details already filled, so booking is a time and one tap.
   Lengths: `30m`, `45 min`, `1h`, `an hour`, `half an hour`, joined by *or*; none said → 30 min.
   Span: *next N weeks* / *two weeks* (tomorrow → +7N days), *next week* (next Mon–Sun), *this week*
   (to Sunday), *next N days*, *tomorrow*; none said → the next 7 days. *weekends* / *any day*
-  includes Sat–Sun. What's left is the meeting's name.
+  includes Sat–Sun. **with *name*** is who it's for — any case; a second word only when written
+  capitalised (*with Esther Chan*). What follows the name is the **message**; a quoted line wins
+  and is taken as written. What's left before *with* is the meeting's name.
+  The face runs this reader in the browser on every keystroke (it's the kernel's, the Worker
+  runs the same one), so lengths, span, For and Message answer instantly; only the times wait on
+  `propose`, dimmed while they reload.
 - **Which times** — `offerTimes`, same file, run by the Worker (`POST /api/times`, `propose`) over
   the owner's real week: busy is `busyIntervalsFor` (events on visible calendars, placed tasks) —
   the rule `/api/day` reads; **kept** is Slots. Inside `work_start_minutes`–`work_end_minutes` in

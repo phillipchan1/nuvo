@@ -202,7 +202,7 @@ export async function handleTimes(c: Context<AppEnv>): Promise<Response> {
       });
       return json(
         {
-          ask: { durations: ask.durations, saidLength: ask.saidLength, spanLabel: ask.spanLabel, rest: ask.rest, weekends: ask.weekends, forName: ask.forName },
+          ask: { durations: ask.durations, saidLength: ask.saidLength, spanLabel: ask.spanLabel, rest: ask.rest, weekends: ask.weekends, forName: ask.forName, message: ask.message },
           times: result.times,
           keptMinutes: result.keptMinutes,
           tz: settings.tz,

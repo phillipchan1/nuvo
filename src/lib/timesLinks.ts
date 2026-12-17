@@ -6,7 +6,7 @@ import { apiBaseUrl } from "./backend";
 import { supabase } from "./supabase";
 
 export interface TimesProposal {
-  ask: { durations: number[]; saidLength: boolean; spanLabel: string; rest: string; weekends: boolean; forName: string };
+  ask: { durations: number[]; saidLength: boolean; spanLabel: string; rest: string; weekends: boolean; forName: string; message: string };
   times: OfferedTime[];
   keptMinutes: number;
   tz: string;
