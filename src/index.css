@@ -2436,9 +2436,18 @@ html:root .nuvo-cal-host .fc .fc-timegrid-event-harness {
   pointer-events: none;
 }
 
-/* A mirror still on the grid after every gesture ended (strayGhosts.ts). */
+/* A mirror still on the grid after every gesture ended, or a block's element
+   that outlived its event (strayGhosts.ts). */
 .fc-event[data-stray] {
   display: none !important;
+}
+/* Every block draws itself in its `.evt-shell`; the `.fc-event` around it is
+   transparent and carries state only. One with no shell is a block whose
+   content is gone — drawn, it is an empty box wearing the selection ring and
+   lift (a deleted event left exactly that). Nothing to show, so nothing shows. */
+.fc .fc-timegrid-event:not(:has(.evt-shell)),
+.fc .fc-daygrid-event:not(:has(.evt-shell)) {
+  visibility: hidden;
 }
 
 /* ── Where it lands ────────────────────────────────────────────────────────

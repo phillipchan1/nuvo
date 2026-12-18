@@ -66,7 +66,7 @@ import {
   type GridBlock,
 } from "./calendar/blockKeys";
 import { createGestureCancel, type GestureCancel } from "./calendar/gestureCancel";
-import { DRAG_MIRROR_ATTR, selectionLost, sweepStrayGhosts } from "./calendar/strayGhosts";
+import { DRAG_MIRROR_ATTR, selectionLost, sweepOrphanBlocks, sweepStrayGhosts } from "./calendar/strayGhosts";
 import { rangeBetween } from "../lib/selection";
 import { useUnschedule, type SlotToClear } from "../hooks/useUnschedule";
 import type { LeftAlone } from "../lib/unschedule";
@@ -2204,7 +2204,12 @@ function CalendarPane({
     const settle = () => {
       const root = wrapRef.current;
       const api = calRef.current?.getApi();
-      if (!root || !api || pressedRef.current || gestureRef.current?.live) return;
+      if (!root || !api) return;
+      // A deleted block whose element stayed behind (an empty ring-and-shadow
+      // box) goes whatever the pointer is doing: no gesture draws a block
+      // FullCalendar doesn't have, and the guards below used to skip it.
+      sweepOrphanBlocks(root, (id) => api.getEventById(id) != null);
+      if (pressedRef.current || gestureRef.current?.live) return;
       if (document.body.classList.contains("cal-dragging")) return;
       if (gridSyncPausedRef.current) resumeGridSync();
       if (!draftOpenRef.current) api.unselect();
