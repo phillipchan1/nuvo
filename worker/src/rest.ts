@@ -1326,17 +1326,26 @@ async function contactsRpc(store: Store, cat: Catalog, args: Record<string, unkn
   if (!sources.length) return rpcJson([]);
   const like = params.add(`%${search}%`);
   const exact = params.add(search);
+  // A name is shown as it was written — "Ana Ruiz", never "ana ruiz". Matching
+  // is case-insensitive (the LIKE runs on lower()), but the spelling returned is
+  // an original one: the address book's when it has one (someone typed it),
+  // otherwise the most frequent spelling seen on events. A "name" that is only
+  // the address again counts as no name.
+  const named = `CASE WHEN lower(a.display_name) = a.email THEN NULL ELSE a.display_name END`;
   const text =
     `SELECT COALESCE(json_agg(_r), '[]'::json)::text AS body, count(*)::int AS n FROM (
-       SELECT a.email,
-              COALESCE(mode() WITHIN GROUP (ORDER BY nullif(lower(a.display_name), a.email)), a.email) AS display_name,
-              max(a.freq) AS freq,
-              array_agg(DISTINCT a.source ORDER BY a.source) AS sources
-         FROM (${sources.join(" UNION ALL ")}) a
-        GROUP BY a.email
-       HAVING ${exact} = '' OR a.email LIKE ${like}
-           OR lower(COALESCE(mode() WITHIN GROUP (ORDER BY nullif(lower(a.display_name), a.email)), a.email)) LIKE ${like}
-        ORDER BY (a.email = ${exact}) DESC, max(a.freq) DESC, 2
+       SELECT g.email, g.display_name, g.freq, g.sources FROM (
+         SELECT a.email,
+                COALESCE(
+                  mode() WITHIN GROUP (ORDER BY ${named}) FILTER (WHERE a.source <> 'meeting'),
+                  mode() WITHIN GROUP (ORDER BY ${named}),
+                  a.email) AS display_name,
+                max(a.freq) AS freq,
+                array_agg(DISTINCT a.source ORDER BY a.source) AS sources
+           FROM (${sources.join(" UNION ALL ")}) a
+          GROUP BY a.email) g
+        WHERE ${exact} = '' OR g.email LIKE ${like} OR lower(g.display_name) LIKE ${like}
+        ORDER BY (g.email = ${exact}) DESC, g.freq DESC, lower(g.display_name)
         LIMIT 20) _r`;
   const { body } = await run(store.sql, text, params);
   return restResponse(200, body ?? "[]");
