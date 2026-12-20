@@ -14,11 +14,8 @@ export const BILLING_FUNCTIONS = new Set([
 /** Calendar routes ported in PRs B/C. Empty — names stay 501 only if re-added. */
 export const CALENDAR_FUNCTIONS = new Set<string>([]);
 
-/** User-data jobs that need Vault / GoTrue — flagged, not ported. */
-export const BLOCKED_USERDATA_FUNCTIONS = new Set([
-  "apple-identity",
-  "delete-account",
-]);
+/** Previously Vault/GoTrue jobs. apple-identity and delete-account are ported. */
+export const BLOCKED_USERDATA_FUNCTIONS = new Set<string>([]);
 
 export const BLOCKED_CRON_JOBS = new Set<string>([]);
 

@@ -112,7 +112,7 @@ export async function handleMcp(c: Context<AppEnv>): Promise<Response> {
         );
         return JSON.stringify({ operator: { email: null }, ...ctx });
       }
-      return executeOwnedTool(store, name, args, tz);
+      return executeOwnedTool(store, name, args, tz, { env: c.env });
     }, null);
   };
 
