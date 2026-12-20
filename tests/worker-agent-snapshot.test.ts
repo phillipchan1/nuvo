@@ -111,5 +111,51 @@ describe("the Worker's snapshot carries the week", () => {
     expect(ctx.weekStart).toBe(WEEK);
     expect(ctx.weekSlate).toEqual([]);
     expect(ctx.sprintGoal).toBeNull();
+    expect(ctx.writableCalendars).toEqual([]);
+  });
+
+  it("lists Google and Apple/iCloud writableCalendars, omitting hidden ones", async () => {
+    const store = fakeStore({
+      calendar_accounts: [
+        {
+          id: "g",
+          provider: "google",
+          email: "me@gmail.com",
+          sync_direction: "two_way",
+          calendars: [
+            { id: "me@gmail.com", summary: "Personal" },
+            { id: "womens@group.calendar.google.com", summary: "Women's" },
+          ],
+        },
+        {
+          id: "a",
+          provider: "icloud",
+          email: "me@icloud.com",
+          sync_direction: "two_way",
+          calendars: [{ id: "https://caldav.icloud.com/family/", summary: "Apple Family" }],
+        },
+        {
+          id: "ro",
+          provider: "ics",
+          email: "bible",
+          sync_direction: "read_only",
+          calendars: [{ id: "bible", summary: "Bible" }],
+        },
+      ],
+      user_settings: [
+        {
+          hidden_calendar_ids: ["womens@group.calendar.google.com"],
+          default_calendar_account_id: "g",
+          default_calendar_id: "me@gmail.com",
+        },
+      ],
+    });
+    const ctx = await buildSnapshot(store, undefined, undefined, "America/Los_Angeles");
+    const names = ctx.writableCalendars.map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(["Personal", "Apple Family"]));
+    expect(names).not.toContain("Women's");
+    expect(names).not.toContain("Bible");
+    expect(ctx.writableCalendars.find((c) => c.name === "Personal")?.isDefault).toBe(true);
+    expect(ctx.writableCalendars.find((c) => c.name === "Apple Family")?.provider).toBe("icloud");
   });
 });
