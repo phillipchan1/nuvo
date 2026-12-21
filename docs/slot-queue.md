@@ -211,6 +211,9 @@ the Domain's own question, *"Where have I committed to keep showing up?"* So:
   section: each standing slot with its cadence, the next sitting's fill, and the queue's count and
   hours. Tap opens the slot's page. Both shells, through `DomainParts` (D-086).
 - **The Domains wall** says each domain's kept hours a week in its existing card, one fact.
+- **Search** finds every repeating slot by name, in its own **Slots** group, and opens its page
+  (added 2026-12-20, Phil: "even searching it doesn't come up"). It is the one door that reaches a
+  slot with no domain, which the Domain can't hold. Both shells, through `useSearch` (D-210).
 - **Management** (edit the repeat, stop it) stays in the slot's ⋯ and the Settings → Schedule
   recurring list (D-123).
 

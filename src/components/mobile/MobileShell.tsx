@@ -911,6 +911,7 @@ export default function MobileShell() {
           tasks={allTasks}
           onOpenItem={openPlanItem}
           onOpenTask={openTaskFromSearch}
+          onOpenSlot={(id) => { setSearchOpen(false); setStandingId(id); }}
           onOpenEvent={openEventFromSearch}
           onOpenDate={openDateFromSearch}
           onClose={() => setSearchOpen(false)}

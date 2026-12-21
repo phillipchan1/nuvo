@@ -179,3 +179,28 @@ describe("a date is a place", () => {
     expect(dateIntent("every monday", now)).toBeNull();
   });
 });
+
+describe("repeating slots (D-263)", () => {
+  const slots = [
+    { id: "s-lead", title: "Leadership strategy", domainId: "d-work", projectId: null, active: true },
+    { id: "s-focus", title: "Morning Focus", domainId: null, projectId: null, active: true },
+    { id: "s-old", title: "Leadership offsite prep", domainId: null, projectId: null, active: false },
+  ];
+  it("finds a slot by name and leads with it over a task that only mentions it", () => {
+    const withTask = [...tasks, task("t-garrett", "Find time to meet with Garrett about Leadership")];
+    const sections = searchSections("leadership st", input({ tasks: withTask, slots }));
+    expect(sections[0].kind).toBe("slot");
+    expect(sections[0].hits[0]).toMatchObject({ id: "s-lead", context: "Work" });
+  });
+  it("a slot with no domain is still found, and says what it is", () => {
+    const hit = searchSections("morning", input({ slots })).find((s) => s.kind === "slot")?.hits[0];
+    expect(hit).toMatchObject({ id: "s-focus", context: "Repeating slot", done: false });
+  });
+  it("a paused series is found, drawn receded", () => {
+    const hit = searchSections("offsite", input({ slots })).find((s) => s.kind === "slot")?.hits[0];
+    expect(hit).toMatchObject({ id: "s-old", done: true });
+  });
+  it("comes back as a recent", () => {
+    expect(recentHits(input({ slots, recent: [{ kind: "slot", id: "s-focus" }] })).map((h) => h.id)).toEqual(["s-focus"]);
+  });
+});

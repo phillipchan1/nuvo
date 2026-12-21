@@ -28,6 +28,7 @@ export default function MobileSearch({
   tasks,
   onOpenItem,
   onOpenTask,
+  onOpenSlot,
   onOpenEvent,
   onOpenDate,
   onClose,
@@ -36,6 +37,8 @@ export default function MobileSearch({
   tasks: Task[];
   onOpenItem: (kind: JumpKind, id: string) => void;
   onOpenTask: (id: string) => void;
+  /** Open a repeating slot's page (D-263). Omitted, slots aren't offered. */
+  onOpenSlot?: (seriesId: string) => void;
   /** Land on a calendar event's day. Optional so the sheet still works in a
    *  host that has no calendar to land on. */
   onOpenEvent?: (hit: EventHit) => void;
@@ -50,11 +53,15 @@ export default function MobileSearch({
   const model = useSearch(q, { vertical, tasks, withEvents: !!onOpenEvent });
   const { events, eventsLoading, eventsOffline } = model;
   const searching = q.trim().length > 0;
-  const localTotal = model.sections.reduce((n, s) => n + s.hits.length, 0);
+  // A host with no slot page to open offers no slots.
+  const sections = onOpenSlot ? model.sections : model.sections.filter((s) => s.kind !== "slot");
+  const recent = onOpenSlot ? model.recent : model.recent.filter((h) => h.kind !== "slot");
+  const localTotal = sections.reduce((n, s) => n + s.hits.length, 0);
 
   const openHit = (h: SearchHit) => {
     model.remember({ kind: h.kind, id: h.id });
     if (h.kind === "task") onOpenTask(h.id);
+    else if (h.kind === "slot") onOpenSlot?.(h.id);
     else onOpenItem(h.kind, h.id);
   };
   const hitRow = (h: SearchHit) => (
@@ -85,10 +92,10 @@ export default function MobileSearch({
           </div>
         )}
         {!searching ? (
-          model.recent.length > 0 ? (
+          recent.length > 0 ? (
             <div>
               <PhSection title="Recent" />
-              {model.recent.map(hitRow)}
+              {recent.map(hitRow)}
             </div>
           ) : (
             <PhEmpty icon="search">Find anything</PhEmpty>
@@ -97,7 +104,7 @@ export default function MobileSearch({
           <PhEmpty>No matches</PhEmpty>
         ) : (
           <>
-            {model.sections.map((s) => (
+            {sections.map((s) => (
               <div key={s.kind}>
                 <PhSection title={s.label} count={s.hits.length} />
                 {s.hits.map(hitRow)}

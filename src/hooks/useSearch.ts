@@ -17,11 +17,13 @@ import {
   type RecentRef,
   type SearchHit,
   type SearchSection,
+  type SearchSlot,
 } from "../lib/search";
 import type { EventHit } from "../lib/eventSearch";
 import type { Task } from "../lib/types";
 import type { VerticalData } from "../lib/vertical";
 import { useEventSearch } from "./useEventSearch";
+import { useStandingSeries } from "./useStandingQueue";
 
 export interface SearchModel {
   /** Non-empty query: the ranked local sections. */
@@ -46,14 +48,27 @@ export function useSearch(
   const [recentRefs] = useState(readRecent);
   const today = todayISO();
   const q = query.trim();
+  // Repeating slots are found by name and open as their page (D-263).
+  const { data: series } = useStandingSeries();
+  const slots = useMemo<SearchSlot[]>(
+    () =>
+      (series ?? []).map((r) => ({
+        id: r.id,
+        title: r.title?.trim() ?? "",
+        domainId: r.domain_id ?? null,
+        projectId: r.project_id ?? null,
+        active: r.active !== false,
+      })),
+    [series],
+  );
 
   const sections = useMemo(
-    () => (q ? searchSections(q, { vertical, tasks, today, recent: recentRefs }) : []),
-    [q, vertical, tasks, today, recentRefs],
+    () => (q ? searchSections(q, { vertical, tasks, today, recent: recentRefs, slots }) : []),
+    [q, vertical, tasks, today, recentRefs, slots],
   );
   const recent = useMemo(
-    () => (q ? [] : recentHits({ vertical, tasks, today, recent: recentRefs })),
-    [q, vertical, tasks, today, recentRefs],
+    () => (q ? [] : recentHits({ vertical, tasks, today, recent: recentRefs, slots })),
+    [q, vertical, tasks, today, recentRefs, slots],
   );
   const date = useMemo(() => dateIntent(q), [q]);
   const { hits, loading, offline } = useEventSearch(withEvents ? q : "");
