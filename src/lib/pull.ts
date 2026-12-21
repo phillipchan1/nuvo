@@ -58,6 +58,7 @@ export function suggestPull(d: VerticalData, weekStartISO?: string): PullSuggest
   const add = (task: VTask | null, reason: string, kind: PullKind, projectId?: string | null) => {
     if (!task || task.sprint || task.status === "done" || picked.has(task.id)) return;
     if (elsewhere(task)) return; // its project isn't on deck this week
+    if (task.standingId) return; // queued in a standing slot: layer 0 places it, in its queue's order (D-263)
     picked.set(task.id, { task, reason, kind, projectId: projectId ?? task.projectId ?? null });
   };
 

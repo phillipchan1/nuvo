@@ -8,6 +8,7 @@
 // (Distinct from lib/standing.ts, which is the Project/Initiative "Standing"
 // assessment — unrelated.)
 
+import { forecastSittings } from "../../supabase/functions/_shared/planningRules.ts";
 import type { Slot, Task } from "./types";
 import { resolveDomainId } from "./batch";
 import type { VerticalData } from "./vertical";
@@ -58,12 +59,47 @@ export function routeToStanding(
   slots: Slot[],
   occupiedMins: Map<string, number>,
   data: VerticalData,
+  /** D-263 — work queued in these slots' series. It goes FIRST, in the queue's
+   *  order, by the same fill the slot's page forecasts (`forecastSittings`), so
+   *  what the page promised is what Sunday commits. What doesn't fit stays
+   *  queued — it never falls into the general pool. */
+  queued: Task[] = [],
 ): StandingRouting {
   const standing = slots.filter(isStandingSlot).sort((a, b) => {
     const pa = a.project_id ? 0 : 1;
     const pb = b.project_id ? 0 : 1;
     return pa - pb || a.start_time.localeCompare(b.start_time);
   });
+
+  const occupied = new Map(occupiedMins);
+  const fromQueue = new Map<string, { taskIds: string[]; mins: number }>();
+  const queuedIds = new Set(queued.map((t) => t.id));
+  const bySeries = new Map<string, Task[]>();
+  for (const t of queued) {
+    if (!t.standing_id || t.do_date) continue;
+    const list = bySeries.get(t.standing_id) ?? [];
+    list.push(t);
+    bySeries.set(t.standing_id, list);
+  }
+  for (const [seriesId, list] of bySeries) {
+    const sittings = standing
+      .filter((s) => s.recurrence_id === seriesId)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time));
+    if (!sittings.length) continue;
+    const order = [...list].sort(
+      (a, b) => (a.standing_order ?? 0) - (b.standing_order ?? 0) || (a.created_at ?? "").localeCompare(b.created_at ?? ""),
+    );
+    const f = forecastSittings(
+      order.map((t) => ({ id: t.id, minutes: t.duration_minutes })),
+      sittings.map((s) => ({ key: s.id, minutes: s.duration_minutes, used: occupied.get(s.id) ?? 0 })),
+    );
+    for (const fs of f.sittings) {
+      if (!fs.ids.length) continue;
+      const before = occupied.get(fs.key) ?? 0;
+      fromQueue.set(fs.key, { taskIds: fs.ids, mins: fs.used - before });
+      occupied.set(fs.key, fs.used);
+    }
+  }
 
   const pool = [...tasks].sort((a, b) => {
     const da = a.deadline ?? "9999-12-31";
@@ -75,13 +111,15 @@ export function routeToStanding(
   const assignments: StandingAssignment[] = [];
 
   for (const slot of standing) {
-    let used = occupiedMins.get(slot.id) ?? 0;
+    let used = occupied.get(slot.id) ?? 0;
     const cap = slot.duration_minutes;
-    if (used >= cap) continue;
-    const taskIds: string[] = [];
-    let added = 0;
-    for (const t of pool) {
+    const q = fromQueue.get(slot.id);
+    const taskIds: string[] = q ? [...q.taskIds] : [];
+    let added = q?.mins ?? 0;
+    for (const id of taskIds) routedTaskIds.add(id);
+    for (const t of used >= cap ? [] : pool) {
       if (routedTaskIds.has(t.id)) continue;
+      if (queuedIds.has(t.id) || t.standing_id) continue; // queued work waits in its own queue
       if (!matches(t, slot, data)) continue;
       const mins = t.duration_minutes ?? 30;
       if (used + mins > cap) continue; // leave it for the next occurrence / general placement

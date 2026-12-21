@@ -545,22 +545,189 @@ export function restingTaskStatus(t: {
   project_id?: string | null;
   initiative_id?: string | null;
   sprint_id?: string | null;
+  standing_id?: string | null;
 }): "planned" | "backlog" | "inbox" {
   if (t.do_date) return "planned";
-  if (t.project_id || t.initiative_id || t.sprint_id) return "backlog";
-  return "inbox";
+  return hasHome(t) ? "backlog" : "inbox";
+}
+
+/** Does an undated task have a list that shows it? A project, an initiative,
+ *  the week — or, since D-263, a standing slot's queue (`standing_id`, the
+ *  slot's SERIES). A domain tag alone is still not a home (D-260). */
+export function hasHome(t: {
+  project_id?: string | null;
+  initiative_id?: string | null;
+  sprint_id?: string | null;
+  standing_id?: string | null;
+}): boolean {
+  return Boolean(t.project_id || t.initiative_id || t.sprint_id || t.standing_id);
 }
 
 /** Where released work rests, in row shape (both runtimes write `tasks` rows).
- *  Work with a project goes back to that project; a capture that was only
- *  riding the block goes back to the inbox — the same rule as `backToInbox`. */
-export function releasedTaskPatch(hasProject: boolean): {
+ *  Work with a home (a project, or a standing slot's queue — pass `hasHome(t)`)
+ *  goes back to it; a capture that was only riding the block goes back to the
+ *  inbox — the same rule as `backToInbox`. */
+export function releasedTaskPatch(homed: boolean): {
   do_date: null;
   start_time: null;
   slot_id: null;
   status: "backlog" | "inbox";
 } {
-  return { do_date: null, start_time: null, slot_id: null, status: hasProject ? "backlog" : "inbox" };
+  return { do_date: null, start_time: null, slot_id: null, status: homed ? "backlog" : "inbox" };
+}
+
+// ── A standing slot's queue (D-263, docs/slot-queue.md) ─────────────────────
+// A standing slot is a HOME, like a project: work put in it waits in the
+// backlog for a time, and counts only once it is committed to a week. The queue
+// hangs on the slot's SERIES (`tasks.standing_id` → `recurrences.id`), never on
+// an occurrence — a repeat edit deletes and re-stamps every future occurrence,
+// and a queue kept on them would go with them. Later sittings are therefore a
+// FORECAST computed from the order (`forecastSittings`), never stored.
+
+/** What an un-estimated task weighs when a sitting is filled. The same 30 the
+ *  week's router and the batcher have always assumed. */
+export const DEFAULT_TASK_MINUTES = 30;
+
+/** A position at the FRONT of a queue, given the orders already in it. */
+export function queueFront(orders: (number | null | undefined)[]): number {
+  const xs = orders.filter((o): o is number => typeof o === "number");
+  return xs.length ? Math.min(...xs) - 1 : 0;
+}
+
+/** A position at the BACK of a queue. */
+export function queueBack(orders: (number | null | undefined)[]): number {
+  const xs = orders.filter((o): o is number => typeof o === "number");
+  return xs.length ? Math.max(...xs) + 1 : 0;
+}
+
+/** Put a task in a standing slot's queue: it leaves wherever it was timed or
+ *  weeked and WAITS — backlog, homed by the series. Sorting an Inbox capture
+ *  into a slot is exactly this patch. */
+export function queueTaskPatch(standingId: string, order: number): {
+  standing_id: string;
+  standing_order: number;
+  do_date: null;
+  start_time: null;
+  slot_id: null;
+  sprint_id: null;
+  status: "backlog";
+} {
+  return {
+    standing_id: standingId,
+    standing_order: order,
+    do_date: null,
+    start_time: null,
+    slot_id: null,
+    sprint_id: null,
+    status: "backlog",
+  };
+}
+
+/** Commit a queued task to one sitting (an occurrence) of this week. The queue
+ *  membership stays — commit only ADDS the placement, so taking it back out
+ *  never has to remember where it came from. */
+export function commitToSittingPatch(
+  occurrence: { id: string; do_date: string },
+  sprintId: string | null,
+): { slot_id: string; do_date: string; start_time: null; sprint_id: string | null; status: "planned" } {
+  return { slot_id: occurrence.id, do_date: occurrence.do_date, start_time: null, sprint_id: sprintId, status: "planned" };
+}
+
+/** Work placed straight into a standing slot's sitting — dropped on the block,
+ *  or picked in the phone's "Put in a slot" — joins that slot's queue as
+ *  committed work, so if it isn't done it comes back to the queue, not the
+ *  Inbox. `standing_order` stays null: the rollover gives it the queue's front
+ *  when it returns. An occurrence of a plain repeating slot (no domain or
+ *  project) is not a home, and a task already homed there keeps its place. */
+export function joinSittingPatch(
+  occurrence: { recurrence_id?: string | null; domain_id?: string | null; project_id?: string | null },
+  task: { standing_id?: string | null },
+): { standing_id: string } | Record<string, never> {
+  const series = occurrence.recurrence_id;
+  if (!series || !(occurrence.domain_id || occurrence.project_id)) return {};
+  if (task.standing_id === series) return {};
+  return { standing_id: series };
+}
+
+/** A committed task goes back to the queue — to the FRONT by default: it was
+ *  first in line for that sitting, so it is first in line for the next. Used by
+ *  "take out of this sitting", a deleted occurrence, and the rollover. */
+export function uncommitPatch(frontOrder: number): {
+  slot_id: null;
+  do_date: null;
+  start_time: null;
+  sprint_id: null;
+  standing_order: number;
+  status: "backlog";
+} {
+  return { slot_id: null, do_date: null, start_time: null, sprint_id: null, standing_order: frontOrder, status: "backlog" };
+}
+
+/** Take a task out of a standing slot altogether. It rests wherever it still
+ *  has a home (its project), else in the Inbox — never in a backlog nobody lists. */
+export function dequeuePatch(t: { project_id?: string | null; initiative_id?: string | null }): {
+  standing_id: null;
+  standing_order: null;
+  slot_id: null;
+  do_date: null;
+  start_time: null;
+  sprint_id: null;
+  status: "backlog" | "inbox";
+} {
+  return {
+    standing_id: null,
+    standing_order: null,
+    slot_id: null,
+    do_date: null,
+    start_time: null,
+    sprint_id: null,
+    status: hasHome({ project_id: t.project_id, initiative_id: t.initiative_id }) ? "backlog" : "inbox",
+  };
+}
+
+export interface ForecastItem {
+  id: string;
+  minutes: number | null | undefined;
+}
+export interface ForecastSitting {
+  /** Usually the occurrence's date (or id); opaque to the rule. */
+  key: string;
+  /** How long the sitting is. */
+  minutes: number;
+  /** Minutes it already holds (committed work). A part-full sitting never
+   *  takes an oversize item — only an empty one does. */
+  used?: number;
+}
+export interface Forecast {
+  sittings: { key: string; ids: string[]; used: number; minutes: number }[];
+  /** Queue items past the last sitting given. */
+  later: string[];
+}
+
+/** Lay a queue, in order, over the coming sittings. Cap, don't cram
+ *  (docs/standing-slots.md decision 1): an item that would overflow a sitting
+ *  that already holds work starts the next one; an item longer than a whole
+ *  sitting gets one to itself rather than being dropped. Pure; nothing it
+ *  returns is ever written — moving a task "into" a later sitting is only a
+ *  reorder. */
+export function forecastSittings(
+  queue: ForecastItem[],
+  sittings: ForecastSitting[],
+  fallbackMinutes: number = DEFAULT_TASK_MINUTES,
+): Forecast {
+  const out: Forecast = { sittings: sittings.map((s) => ({ key: s.key, ids: [] as string[], used: s.used ?? 0, minutes: s.minutes })), later: [] };
+  let k = 0;
+  for (const item of queue) {
+    const m = item.minutes != null && item.minutes > 0 ? item.minutes : fallbackMinutes;
+    while (k < out.sittings.length && out.sittings[k].used > 0 && out.sittings[k].used + m > out.sittings[k].minutes) k++;
+    if (k >= out.sittings.length) {
+      out.later.push(item.id);
+      continue;
+    }
+    out.sittings[k].ids.push(item.id);
+    out.sittings[k].used += m;
+  }
+  return out;
 }
 
 /** The same two patches in row shape, for the runtime that speaks snake_case. */

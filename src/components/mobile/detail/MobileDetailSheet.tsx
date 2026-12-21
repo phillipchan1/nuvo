@@ -26,10 +26,13 @@ export default function MobileDetailSheet({
   target,
   onClose,
   onFrameChange,
+  onOpenStanding,
 }: {
   target: DetailTarget;
   onClose: () => void;
   onFrameChange?: (f: Frame) => void;
+  /** D-263 — a standing slot's page, opened from a domain's Standing time. */
+  onOpenStanding?: (seriesId: string) => void;
 }) {
   const store = useVertical();
   const d = store.data;
@@ -263,7 +266,7 @@ export default function MobileDetailSheet({
         {...edgeHandlers}
       >
         {frame.level === "domain" ? (
-          <MobileDomainScreen key={frame.id} d={d} store={store} id={frame.id} onOpenInitiative={openInitiative} onOpenProject={openProject} onClose={onClose} />
+          <MobileDomainScreen key={frame.id} d={d} store={store} id={frame.id} onOpenInitiative={openInitiative} onOpenProject={openProject} onOpenStanding={onOpenStanding} onClose={onClose} />
         ) : frame.level === "initiative" ? (
           <InitiativeScreen key={frame.id} d={d} store={store} id={frame.id} onOpenProject={openProject} />
         ) : frame.level === "project" ? (

@@ -1038,3 +1038,42 @@ CREATE TABLE IF NOT EXISTS public.times_links (
 );
 CREATE INDEX IF NOT EXISTS times_links_user_open_idx ON public.times_links (user_id, expires_at)
   WHERE booked_at IS NULL AND cancelled_at IS NULL;
+
+-- ── A standing slot's queue (D-263, docs/slot-queue.md) ──────────────────────
+-- A standing slot is a home: an undated task in its queue rests in the backlog.
+-- The queue hangs on the SERIES (recurrences.id), never on an occurrence — a
+-- repeat edit deletes and re-stamps future occurrences. `standing_order` is the
+-- position in that queue (lower first).
+ALTER TABLE public.tasks ADD COLUMN IF NOT EXISTS standing_id uuid
+  REFERENCES public.recurrences (id) ON DELETE SET NULL;
+ALTER TABLE public.tasks ADD COLUMN IF NOT EXISTS standing_order double precision;
+CREATE INDEX IF NOT EXISTS tasks_standing_idx ON public.tasks (standing_id, standing_order)
+  WHERE standing_id IS NOT NULL;
+
+-- I4: a deleted series never strands its queue. Before the FK nulls
+-- standing_id, every open queued row is re-rested by the kernel's rule
+-- (restingTaskStatus): undated work with another home stays in the backlog,
+-- the rest goes to the Inbox. Committed (dated) work keeps its date. Never
+-- trashed. The app releases the queue first (`releaseQueue`); this is the
+-- floor under any path that forgets.
+CREATE OR REPLACE FUNCTION public.release_standing_queue() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE public.tasks t
+     SET standing_id = NULL,
+         standing_order = NULL,
+         status = CASE
+           WHEN t.do_date IS NOT NULL THEN t.status
+           WHEN t.project_id IS NOT NULL OR t.initiative_id IS NOT NULL OR t.sprint_id IS NOT NULL THEN 'backlog'::task_status
+           ELSE 'inbox'::task_status
+         END,
+         updated_at = now()
+   WHERE t.standing_id = OLD.id
+     AND t.status IN ('inbox', 'backlog', 'planned');
+  RETURN OLD;
+END;
+$$;
+DROP TRIGGER IF EXISTS recurrences_release_standing_queue ON public.recurrences;
+CREATE TRIGGER recurrences_release_standing_queue
+  BEFORE DELETE ON public.recurrences
+  FOR EACH ROW EXECUTE FUNCTION public.release_standing_queue();

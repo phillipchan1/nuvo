@@ -11,6 +11,7 @@
 // out and which gestures reach it — the desktop grid drags and resizes; the phone
 // taps. Both write through `commit()` below.
 
+import { useQueuedForSeries } from "./useStandingQueue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, format, subDays } from "date-fns";
 import { toast } from "sonner";
@@ -193,13 +194,20 @@ export function useWeekDraft(opts: { autoTheme?: boolean; weekStartISO?: string;
     }
     return m;
   }, [standingChildren]);
-  const routing = useMemo(
-    () => routeToStanding(keptTasks, standingSlots, occupiedMins, data),
-    [keptTasks, standingSlots, occupiedMins, data],
+  // D-263 — each standing slot's queue goes in first, in the order you set.
+  const standingSeriesIds = useMemo(
+    () => [...new Set(standingSlots.map((s) => s.recurrence_id!).filter(Boolean))].sort(),
+    [standingSlots],
   );
-  // the pool the composer sees excludes work already routed into a standing slot
+  const queued = useQueuedForSeries(standingSeriesIds);
+  const routing = useMemo(
+    () => routeToStanding(keptTasks, standingSlots, occupiedMins, data, queued),
+    [keptTasks, standingSlots, occupiedMins, data, queued],
+  );
+  // the pool the composer sees excludes work already routed into a standing
+  // slot — and queued work, which waits for its own slot (D-263)
   const pooledTasks = useMemo(
-    () => keptTasks.filter((t) => !routing.routedTaskIds.has(t.id)),
+    () => keptTasks.filter((t) => !routing.routedTaskIds.has(t.id) && !t.standing_id),
     [keptTasks, routing],
   );
   const routedCount = useMemo(

@@ -34,6 +34,7 @@ import DomainSymbol from "../domain/DomainSymbol";
 import { Icon } from "../Icon";
 import { Dot, IconButton, TaskCheck } from "../kit";
 import { TouchButton } from "./touch";
+import { useQueueInto, useStandingSeries } from "../../hooks/useStandingQueue";
 import {
   ActionRow,
   AutoText,
@@ -317,8 +318,29 @@ export default function MobileTaskSheet({
       color: taskDomainColor(vertical, t),
     };
   });
+  // A standing slot's queue is a slot too, from the hand's side (D-263): the
+  // same list carries "wait for Leadership strategy" below today's blocks, so
+  // an Inbox capture reaches a queue in two taps without opening the slot.
+  const { data: standing = [] } = useStandingSeries();
+  const queueInto = useQueueInto();
+  const queueRows: PickRow[] =
+    task.parent_task_id || done || task.status === "trashed"
+      ? []
+      : standing
+          .filter((r) => r.active && !(task.standing_id === r.id && !task.do_date))
+          .sort((a, b) => a.title.localeCompare(b.title))
+          .map((r) => ({
+            id: `queue:${r.id}`,
+            name: r.title,
+            sub: "Queue · waits for its next sitting",
+            color: taskDomainColor(vertical, { domain_id: r.domain_id, project_id: r.project_id, initiative_id: null }) ?? "var(--slot)",
+            lead: <Icon name="repeat" size={18} className="text-muted" />,
+          }));
+  const pickRows = [...slotRows, ...queueRows];
   const pickDayWord = dayWord(parseDateISO(pickDay));
-  const slotNote = `Blocks ${pickDayWord === "Today" || pickDayWord === "Tomorrow" ? pickDayWord.toLowerCase() : `on ${pickDayWord}`}. Picking a task makes one slot of the two.`;
+  const slotNote = slotRows.length
+    ? `Blocks ${pickDayWord === "Today" || pickDayWord === "Tomorrow" ? pickDayWord.toLowerCase() : `on ${pickDayWord}`}. Picking a task makes one slot of the two.`
+    : undefined;
 
   /** A repeating occurrence placed by hand keeps its new place, as the
    *  Schedule's drop does — and only AFTER the act: the outbox folds a row's
@@ -330,6 +352,16 @@ export default function MobileTaskSheet({
     });
 
   const putInSlot = (id: string) => {
+    if (id.startsWith("queue:")) {
+      const seriesId = id.slice("queue:".length);
+      const name = standing.find((r) => r.id === seriesId)?.title ?? "the queue";
+      void queueInto(seriesId, [task]).then(([pick]) => {
+        if (pick) mutations.patchTask(task.id, pick.patch, { label: `${task.title} → ${name} queue` });
+      });
+      setPicker(null);
+      onClose();
+      return;
+    }
     const pick = slotPicks.find((p) => pickId(p) === id);
     if (!pick) return;
     // THE REACH (D-202): loose project work just got a time, so one mark rides
@@ -453,7 +485,7 @@ export default function MobileTaskSheet({
             <TouchButton icon={<Icon name="calendar" size={16} />} active={showDatePick} onClick={() => setShowDatePick((v) => !v)}>
               Reschedule
             </TouchButton>
-            {slotRows.length > 0 && (
+            {pickRows.length > 0 && (
               <TouchButton icon={<Icon name="clock" size={16} />} onClick={() => setPicker("slot")}>
                 Put in a slot
               </TouchButton>
@@ -697,7 +729,7 @@ export default function MobileTaskSheet({
         <PickSheet
           title="Put in a slot"
           note={slotNote}
-          rows={slotRows}
+          rows={pickRows}
           value={null}
           onPick={putInSlot}
           onClose={() => setPicker(null)}

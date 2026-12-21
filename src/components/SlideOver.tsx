@@ -56,6 +56,8 @@ import {
   inNestedSurface,
 } from "./PopoverParts";
 import { Button, Checkbox, Chip, ChipButton, Dot, Kbd, Picker, Switch } from "./kit";
+import { useQueuedHead } from "../hooks/useStandingQueue";
+import { isStandingSlot } from "../lib/standingSlots";
 import { AltitudeIcon } from "./icons";
 import { ASSISTANT_NAME } from "../lib/assistant";
 import { supabase } from "../lib/supabase";
@@ -2282,6 +2284,7 @@ export function SlotPopover({
   onCloseTask,
   onConvertTaskToEvent,
   focusTitle = false,
+  onOpenStanding,
   onClose,
 }: {
   slot: Slot;
@@ -2300,6 +2303,9 @@ export function SlotPopover({
   onOpenTask: (t: Task) => void;
   onCloseTask: () => void;
   onConvertTaskToEvent?: (t: Task, target?: CreateTarget) => void;
+  /** D-263 — open the standing slot's page (its queue). Only for a repeating
+   *  slot with an affinity; omitted, the popover is as it was. */
+  onOpenStanding?: (seriesId: string) => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(slot.title);
@@ -2685,6 +2691,13 @@ export function SlotPopover({
               />
             </div>
           </PopSection>
+          {onOpenStanding && isStandingSlot(slot) && slot.recurrence_id && (
+            <StandingDoor
+              seriesId={slot.recurrence_id}
+              name={slot.title.trim() || derivedTitle}
+              onOpen={() => onOpenStanding(slot.recurrence_id!)}
+            />
+          )}
     </>
   );
 
@@ -2877,5 +2890,31 @@ function HandoffReplies({ task }: { task: Task }) {
         </p>
       ))}
     </PopSection>
+  );
+}
+
+/** The door from a standing slot's block to its page (D-263): the next two in
+ *  line, then the full-width act. Reads the same queue the page does. */
+function StandingDoor({ seriesId, name, onOpen }: { seriesId: string; name: string; onOpen: () => void }) {
+  const { queue } = useQueuedHead(seriesId);
+  return (
+    <>
+      {queue.length > 0 && (
+        <PopSection label="Next in line">
+          <ul className="flex flex-col gap-1 py-1">
+            {queue.slice(0, 2).map((t) => (
+              <li key={t.id} className="text-body truncate" style={{ color: "var(--muted)" }}>
+                {t.title}
+              </li>
+            ))}
+          </ul>
+        </PopSection>
+      )}
+      <div className="px-1 pb-1 pt-2">
+        <Button kind="primary" size="md" full onClick={onOpen} trailing={<span className="mono opacity-80">{queue.length} queued</span>}>
+          Open {name}
+        </Button>
+      </div>
+    </>
   );
 }

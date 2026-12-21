@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { releaseQueue, returnSittingToQueue } from "./standingRelease";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { invokeQuiet, mirrorTask, supabase } from "../lib/supabase";
 import { invalidateWhenSafe, makeOp, queueWrite } from "../lib/sync";
@@ -18,7 +19,7 @@ import { useSettings } from "./useSettings";
 
 export { HORIZON_DAYS } from "../lib/recurrence";
 
-const REC_COLS =
+export const REC_COLS =
   "id, user_id, kind, freq, interval, byweekday, bymonthday, bysetpos, bymonth, anchor_date, until_date, max_count, exdates, title, duration_minutes, time_of_day_minutes, project_id, domain_id, priority, color, active, last_materialized";
 
 /** Local ISO instant for a date + minutes-after-midnight (app lives in APP_TZ). */
@@ -475,6 +476,9 @@ export function useRecurrenceMutations() {
       // Drop it from the range caches (and the occurrence index) before the
       // delete is queued, so a regenerate in this same call does not see the
       // date as still taken.
+      // D-263 I3 — committed queue work goes back to the front of its queue
+      // before the FK would strand it on a date with no block.
+      await returnSittingToQueue(qc, sl.id);
       putSlotInCaches(qc, sl.id, null);
       // Same reason as the tasks above — an iCloud mirror carries no stored id,
       // so gating the teardown on one stranded the block on the phone.
@@ -518,6 +522,9 @@ export function useRecurrenceMutations() {
   /** Stop repeating from `fromISO` on: keep this & earlier as normal items. */
   const stopSeries = useCallback(
     async (rec: Recurrence, fromISO: string) => {
+      // A retired standing slot is no longer a home (D-263 I4): its queue goes
+      // back to its projects or the Inbox first.
+      if (rec.kind === "slot") await releaseQueue(qc, rec.id);
       // remove everything strictly after this date…
       await clearFuture(rec.id, toDateISO(addDays(parseDateISO(fromISO), 1)));
       // …detach what remains so it lives on as ordinary tasks/slots…
@@ -548,13 +555,14 @@ export function useRecurrenceMutations() {
       await clearFuture(rec.id, fromISO, { includeOverridden: true });
       const until = toDateISO(addDays(parseDateISO(fromISO), -1));
       if (until < rec.anchor_date) {
+        if (rec.kind === "slot") await releaseQueue(qc, rec.id);
         await queueWrite(makeOp("recurrences", "delete", rec.id));
       } else {
         await queueWrite(makeOp("recurrences", "update", rec.id, { until_date: until, active: true }));
       }
       invalidate();
     },
-    [clearFuture, invalidate],
+    [clearFuture, invalidate, qc],
   );
 
   /** Delete just one occurrence and never regenerate it (exdate). */
@@ -578,6 +586,7 @@ export function useRecurrenceMutations() {
   /** Delete the whole series: retire the rule + drop all non-done occurrences. */
   const deleteSeries = useCallback(
     async (rec: Recurrence) => {
+      if (rec.kind === "slot") await releaseQueue(qc, rec.id);
       await clearFuture(rec.id, "1900-01-01", { includeOverridden: true });
       // Whatever survived the teardown (done occurrences) is detached so it
       // lives on as ordinary work rather than dangling at a deleted series.

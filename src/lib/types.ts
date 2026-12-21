@@ -92,6 +92,12 @@ export interface Task {
   recurrence_id: string | null;
   recurrence_date: string | null; // the occurrence's date, 'YYYY-MM-DD'
   recurrence_overridden: boolean; // a THIS-scope edit pinned this occurrence
+  /** D-263 — the standing slot SERIES (`recurrences.id`) whose queue this task
+   *  waits in. A home, like a project: an undated task with one rests in the
+   *  backlog. Optional because the column is newer than some cached rows. */
+  standing_id?: string | null;
+  /** Position in that queue (lower first). */
+  standing_order?: number | null;
   task_labels?: { label_id: string }[];
   /** The agent (a Full account token that takes hand-offs) this task was handed
    *  to (D-250). Kept after the agent finishes it, so the row says "Done by".
@@ -178,7 +184,7 @@ export function ruleOf(r: Recurrence): RecurrenceRule {
  * NOT a home. Every mutation that un-dates or un-completes a task goes through this.
  */
 export function restingStatus(
-  t: Pick<Task, "do_date" | "project_id" | "initiative_id" | "sprint_id">,
+  t: Pick<Task, "do_date" | "project_id" | "initiative_id" | "sprint_id"> & { standing_id?: string | null },
 ): TaskStatus {
   return restingTaskStatus(t);
 }

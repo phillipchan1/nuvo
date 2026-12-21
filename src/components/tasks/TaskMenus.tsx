@@ -14,6 +14,7 @@ import { useOptionalUndoStack } from "../../hooks/useUndoStack";
 import { useCaptureEnv } from "../../hooks/useTaskCapture";
 import RowMenu, { type RowMenuItem } from "./RowMenu";
 import { at } from "../mobile/dayPlan";
+import { useQueueInto, useStandingSeries } from "../../hooks/useStandingQueue";
 
 type Mutations = ReturnType<typeof useTaskMutations>;
 
@@ -143,6 +144,8 @@ export function TaskMoveMenu({
   const [query, setQuery] = useState("");
   const env = useCaptureEnv();
   const patchEach = usePatchEach(mutations);
+  const { data: standing = [] } = useStandingSeries();
+  const queueInto = useQueueInto();
 
   const items = useMemo<RowMenuItem[]>(() => {
     const q = routeKey(query);
@@ -159,6 +162,33 @@ export function TaskMoveMenu({
         hint: "keeps its day",
         run: () => slotted.forEach((t) => mutations.removeFromSlot(t, { undo: "toast" })),
       });
+    }
+    // A standing slot is a home too (D-263): its queue is where work WAITS for
+    // that time, the way project work waits for its week. Listed before the
+    // projects — sending a capture to "Leadership strategy" is the reason to
+    // be in this menu more often than re-homing a project task. A step can't
+    // be queued on its own; it rides its parent.
+    const queueable = targets.filter((t) => !t.parent_task_id && t.status !== "done" && t.status !== "trashed");
+    if (queueable.length) {
+      for (const r of standing.filter((r) => r.active && matches(r.title)).sort((a, b) => a.title.localeCompare(b.title))) {
+        if (queueable.every((t) => t.standing_id === r.id && !t.do_date)) continue;
+        out.push({
+          id: `standing:${r.id}`,
+          label: r.title,
+          hint: "queue",
+          swatch: r.project_id
+            ? env.colorOf({ kind: "project", id: r.project_id, name: r.title })
+            : r.domain_id
+              ? env.colorOf({ kind: "domain", id: r.domain_id, name: r.title })
+              : null,
+          run: () => {
+            void queueInto(r.id, queueable).then((picks) => {
+              const byId = new Map(picks.map((p) => [p.t.id, p.patch]));
+              patchEach(queueable, (t) => byId.get(t.id)!, `${noun(queueable)} → ${r.title} queue`);
+            });
+          },
+        });
+      }
     }
     const rank = { project: 0, initiative: 1, domain: 2 } as const;
     const homes = env.routeTargets
@@ -201,13 +231,13 @@ export function TaskMoveMenu({
       });
     }
     return out;
-  }, [query, targets, env, mutations]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, targets, env, mutations, standing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <RowMenu
       anchor={anchor}
       title={targets.length > 1 ? `Move ${targets.length} tasks` : "Move to"}
-      placeholder="Project, initiative or domain…"
+      placeholder="Project, slot, initiative or domain…"
       query={query}
       onQuery={setQuery}
       items={items}

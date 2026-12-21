@@ -36,6 +36,7 @@ import {
   isOnDeckThisWeek,
   pushToNextWeekPatch,
   releasedTaskPatch,
+  hasHome,
   takeOffWeekPatch,
 } from "../../supabase/functions/_shared/planningRules.ts";
 
@@ -129,7 +130,7 @@ export function useDeferProject() {
         slot_id: t.slot_id,
       }));
       cost.tasks.forEach((t) =>
-        taskMutations.patchTask(t.id, releasedTaskPatch(Boolean(t.project_id)), { undo: false }),
+        taskMutations.patchTask(t.id, releasedTaskPatch(hasHome(t)), { undo: false }),
       );
       cost.removed.forEach((s) => slotMutations.removeSlot(s));
 

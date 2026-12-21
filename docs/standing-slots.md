@@ -12,6 +12,8 @@ before the composer places anything else.
 You know your own rhythm better than any scheduler can infer it. Standing slots are how
 you tell it.
 
+> **Extended by [`slot-queue.md`](./slot-queue.md) (D-263, spec):** a standing slot is also a *home* — explicit membership, a queue, and the sittings forecast. Layer 0 will take the queue in order first.
+
 ---
 
 ## The model — one slot, two axes (not three types)

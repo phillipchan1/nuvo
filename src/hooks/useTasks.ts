@@ -13,6 +13,7 @@ import { orderPatches, type Ordered, type OrderPatch } from "../lib/taskOrder";
 import { useOptionalUndoStack } from "./useUndoStack";
 import { useSettings } from "./useSettings";
 import { useStableActions } from "./useStableActions";
+import { joinSittingPatch } from "../../supabase/functions/_shared/planningRules.ts";
 import {
   COALESCE,
   resolveUndoTier,
@@ -515,6 +516,26 @@ export function putTaskInCaches(qc: QueryClient, id: string, next: Task | null) 
         // rail doesn't flash empty while the slot query refetches.
         updated = [...data, next];
       }
+    } else if (kind === "standing") {
+      // D-263 — a standing slot's queue (and its committed work): every open
+      // row homed by the series. Done and trashed rows leave it.
+      const seriesId = key[2] as string | null;
+      const belongs =
+        seriesId != null && next != null && next.standing_id === seriesId &&
+        next.status !== "trashed" && next.status !== "done";
+      if (!belongs) updated = data.filter((t) => t.id !== id);
+      else if (existing) updated = data.map((t) => (t.id === id ? next! : t));
+      else if (next) updated = [...data, next];
+    } else if (kind === "standing-pool") {
+      // D-263 — what a standing slot's page offers to queue: open, undated,
+      // un-queued work (the Inbox and project backlogs). The page narrows it
+      // to the slot's domain.
+      const belongs =
+        next != null && !next.standing_id && !next.do_date &&
+        (next.status === "inbox" || next.status === "backlog");
+      if (!belongs) updated = data.filter((t) => t.id !== id);
+      else if (existing) updated = data.map((t) => (t.id === id ? next! : t));
+      else if (next) updated = [...data, next];
     } else if (kind === "steps") {
       const parentId = key[2] as string | null;
       // A null-keyed list is a disabled query (no parent open), not "the tasks
@@ -681,6 +702,9 @@ export interface NewTaskInput {
   /** Creates this row as a STEP of another task rather than as a task. */
   parent_task_id?: string | null;
   sort_order?: number;
+  /** D-263 — born in a standing slot's queue (its series) at this position. */
+  standing_id?: string | null;
+  standing_order?: number | null;
   energy?: Task["energy"];
   /** Resting status for an undated task. Filed work (a project, a bet, a
    *  domain) rests in "backlog"; a bare capture defaults to the inbox. */
@@ -766,6 +790,8 @@ export function useTaskMutations() {
       recurrence_date: null,
       recurrence_overridden: false,
       task_labels: labelIds?.map((label_id) => ({ label_id })) ?? [],
+      // Only when set: a row written before the column exists stays writable.
+      ...(input.standing_id ? { standing_id: input.standing_id, standing_order: input.standing_order ?? 0 } : {}),
     };
 
     holdFetchesBehindWrite(qc, "tasks", ["tasks"]);
@@ -980,12 +1006,16 @@ export function useTaskMutations() {
       opts),
 
     /** Move a task into a slot: it drops its own block and rides the slot's day. */
+    // A standing slot's sitting is a home (D-263): work put in it — dropped
+    // on the block, gathered, merged, picked on the phone — joins that slot's
+    // queue, so unfinished it comes back to the queue and not the Inbox.
     assignToSlot: (t: Task, slot: Slot, opts?: UndoOpts) =>
-      track("assignToSlot", t, placeSnap(t), {
+      track("assignToSlot", t, { ...placeSnap(t), standing_id: t.standing_id ?? null }, {
           slot_id: slot.id,
           start_time: null,
           do_date: slot.do_date,
           status: "planned",
+          ...joinSittingPatch(slot, t),
         },
       opts),
 
