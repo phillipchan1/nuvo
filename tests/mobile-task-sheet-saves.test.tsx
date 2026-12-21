@@ -21,6 +21,7 @@ vi.mock("../src/hooks/useSlots", () => ({
   useSlotTasks: () => ({ data: [] }),
 }));
 vi.mock("../src/hooks/useTasks", () => ({ useScheduledTasks: () => ({ data: [] }) }));
+vi.mock("../src/hooks/useStandingQueue", () => ({ useStandingSeries: () => ({ data: [] }), useQueueInto: () => async () => [] }));
 vi.mock("../src/components/ReminderSelect", () => ({ default: () => null }));
 // The hand-off section has its own queries (D-250); this suite is about saves.
 vi.mock("../src/components/mobile/MobileHandoff", () => ({ MobileHandoff: () => null }));

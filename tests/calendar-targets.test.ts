@@ -19,6 +19,7 @@ import {
   buildWritableCalendars,
   offerableCalendars,
   pickDefaultCalendar,
+  resolveCalendarByName,
   type RawCalendarAccount,
 } from "../supabase/functions/agent/calendars.ts";
 
@@ -129,5 +130,25 @@ describe("pickDefaultCalendar — where an unnamed event goes", () => {
 
   it("returns null when nothing writable is connected", () => {
     expect(pickDefaultCalendar(buildWritableCalendars([], [], null))).toBeNull();
+  });
+});
+
+describe("resolveCalendarByName — a named calendar, including hidden ones", () => {
+  it("matches 'apple family' to Family on iCloud", () => {
+    const hit = resolveCalendarByName(build(), "Apple Family");
+    expect(hit.name).toBe("Family");
+    expect(hit.provider).toBe("icloud");
+  });
+
+  it("matches a hidden calendar only when named", () => {
+    const hit = resolveCalendarByName(build(), "Women's");
+    expect(hit.name).toBe("Women's");
+    expect(hit.hidden).toBe(true);
+  });
+
+  it("resolves an account email to that account's primary", () => {
+    const hit = resolveCalendarByName(build(), "phil@frontierchurch.com");
+    expect(hit.accountEmail).toBe("phil@frontierchurch.com");
+    expect(hit.calendarId).toBe("phil@frontierchurch.com");
   });
 });

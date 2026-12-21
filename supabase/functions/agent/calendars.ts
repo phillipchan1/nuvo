@@ -142,3 +142,98 @@ export function offerableCalendars(cals: WritableCal[]) {
       ...(c.isDefault ? { isDefault: true as const } : {}),
     }));
 }
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Match a phrase against connected ACCOUNTS ("phil@frontierchurch.com", "my
+ *  frontierchurch account", "gmail"), not calendar names. Returns that account's
+ *  primary calendar — or, if the phrase also names one of its calendars, that
+ *  one. Null when the phrase points at no account, or at more than one. */
+export function resolveAccountRef(cals: WritableCal[], q: string): WritableCal | null {
+  const emails = [...new Set(cals.map((c) => c.accountEmail.toLowerCase()))];
+  const hit = emails.filter((e) => {
+    if (q.includes(e)) return true;
+    const [local, domain] = e.split("@");
+    const org = domain?.split(".")[0] ?? "";
+    return (
+      (org.length >= 4 && new RegExp(`\\b${escapeRe(org)}\\b`).test(q)) ||
+      (local.length >= 4 && new RegExp(`\\b${escapeRe(local)}\\b`).test(q))
+    );
+  });
+  if (hit.length !== 1) return null;
+
+  const mine = cals.filter((c) => c.accountEmail.toLowerCase() === hit[0]);
+  const residual = q.replace(hit[0], " ").replace(/\b(account|calendar|cal|my|on|the)\b/g, " ").trim();
+  if (residual) {
+    const named = mine.filter((c) => {
+      const n = c.name.toLowerCase();
+      return n === residual || n.includes(residual) || residual.includes(n);
+    });
+    if (named.length === 1) return named[0];
+  }
+  return accountPrimary(cals, mine[0].accountId) ?? null;
+}
+
+/** Fuzzy-match a user phrase ("apple family calendar", "phil@frontierchurch.com")
+ *  to a writable calendar. Hidden calendars match here — naming one is the user
+ *  deciding, which is exactly when a hidden calendar is a legitimate target. */
+export function resolveCalendarByName(cals: WritableCal[], query: string): WritableCal {
+  const q = query.trim().toLowerCase();
+  if (!q) throw new Error("calendar_name is required");
+  if (!cals.length) throw new Error("No writable calendars connected");
+
+  const byAccount = resolveAccountRef(cals, q);
+  if (byAccount) return byAccount;
+
+  const prefersApple = /\b(apple|icloud|family)\b/.test(q);
+  const prefersGoogle = /\bgoogle\b/.test(q);
+  const nameQ = q
+    .replace(/\b(apple|icloud|google|calendar|cal)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const score = (c: WritableCal): number => {
+    const name = c.name.toLowerCase();
+    let s = 0;
+    if (name === q || name === nameQ) s += 100;
+    else if (nameQ && (name.includes(nameQ) || nameQ.includes(name))) s += 60;
+    else if (name.includes(q) || q.includes(name)) s += 40;
+    else return 0;
+    if (prefersApple && c.provider === "icloud") s += 25;
+    if (prefersGoogle && c.provider === "google") s += 25;
+    if (/\bfamily\b/.test(q) && name.includes("family") && c.provider === "icloud") s += 15;
+    if (!c.hidden) s += 1;
+    return s;
+  };
+
+  const ranked = cals
+    .map((c) => ({ c, s: score(c) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s);
+
+  if (!ranked.length) {
+    const names = cals.map((c) => `"${c.name}" (${c.provider})`).join(", ");
+    throw new Error(`No calendar matching "${query}". Writable calendars: ${names}`);
+  }
+  if (ranked.length > 1 && ranked[0].s === ranked[1].s) {
+    throw new Error(
+      `Multiple calendars match "${query}": ${ranked
+        .filter((x) => x.s === ranked[0].s)
+        .map((x) => `"${x.c.name}" (${x.c.provider})`)
+        .join(", ")}. Be more specific.`,
+    );
+  }
+  return ranked[0].c;
+}
+
+export function providerLabel(provider: string): string {
+  return provider === "icloud" ? "Apple Calendar" : "Google Calendar";
+}
+
+export function calendarLabel(cals: WritableCal[], accountId: string, calendarId: string, provider: string): string {
+  const hit = cals.find((c) => c.accountId === accountId && c.calendarId === calendarId);
+  if (hit) return hit.name;
+  return providerLabel(provider);
+}

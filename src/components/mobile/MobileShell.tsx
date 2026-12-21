@@ -75,6 +75,7 @@ import { readDay } from "../../lib/marks";
 import { haptic } from "../../lib/haptics";
 
 const MemoryPage = lazy(() => import("../memory/MemoryPage"));
+const StandingPage = lazy(() => import("../standing/StandingPage"));
 const RhythmIntro = lazy(() => import("../memory/RhythmIntro"));
 
 // Top-level destinations — the five surfaces you work from on the phone, the
@@ -220,6 +221,8 @@ export default function MobileShell() {
   // from the chat's header.
   const memory = useMemory();
   const [memoryOpen, setMemoryOpen] = useState(false);
+  // A standing slot's page (D-263), by series id.
+  const [standingId, setStandingId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [calendarTap, setCalendarTap] = useState<CalendarTap | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -244,6 +247,7 @@ export default function MobileShell() {
   // breadcrumb frame its own entry via useMobileSheetStackHistory.)
   useMobileOverlayHistory(nuvoOpen, () => setNuvoOpen(false), "nuvo");
   useMobileOverlayHistory(memoryOpen, () => setMemoryOpen(false), "memory");
+  useMobileOverlayHistory(standingId != null, () => setStandingId(null), "standing");
   useMobileOverlayHistory(planOpen, () => setPlanOpen(false), "plan");
   useMobileOverlayHistory(readyOpen, () => setReadyOpen(false), "ready");
   useMobileOverlayHistory(Boolean(capture), () => setCapture(null), "capture");
@@ -821,6 +825,11 @@ export default function MobileShell() {
           }}
         />
       )}
+      {standingId && (
+        <Suspense fallback={null}>
+          <StandingPage seriesId={standingId} onClose={() => setStandingId(null)} onOpenTask={(t) => setTaskId(t.id)} />
+        </Suspense>
+      )}
       {memoryOpen && (
         <Suspense fallback={null}>
           <MemoryPage memory={memory} onClose={() => setMemoryOpen(false)} />
@@ -848,7 +857,7 @@ export default function MobileShell() {
 
       {/* Sheets */}
       {detailTarget && (
-        <MobileDetailSheet target={detailTarget} onClose={closeDetail} onFrameChange={setDetailFrame} />
+        <MobileDetailSheet target={detailTarget} onClose={closeDetail} onFrameChange={setDetailFrame} onOpenStanding={(id) => { closeDetail(); setStandingId(id); }} />
       )}
       {capture && (
         <MobileCapture
@@ -893,6 +902,7 @@ export default function MobileShell() {
           mutations={mutations}
           onClose={() => setCalendarTap(null)}
           onEditTask={(id) => { setCalendarTap(null); setTaskId(id); }}
+          onOpenStanding={(id) => { setCalendarTap(null); setStandingId(id); }}
         />
       )}
       {searchOpen && (

@@ -5,6 +5,8 @@ import { SlotDeferPanel } from "../floors/DeferPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../Icon";
 import { Button, Dot } from "../kit";
+import { useQueuedHead } from "../../hooks/useStandingQueue";
+import { isStandingSlot } from "../../lib/standingSlots";
 import { TouchButton } from "./touch";
 import TaskRow from "../TaskRow";
 import type { AttendeeStatus, ExternalEvent, Label, RecurrenceScope, Slot, Task } from "../../lib/types";
@@ -110,6 +112,7 @@ export default function MobileEventSheet({
   onClose,
   onAskNuvo,
   onEditTask,
+  onOpenStanding,
 }: {
   tap: CalendarTap;
   /** kind === "slot" only — its live child tasks, resolved by the caller. */
@@ -119,6 +122,8 @@ export default function MobileEventSheet({
   onClose: () => void;
   onAskNuvo?: (seed: string, say?: string) => void;
   onEditTask?: (taskId: string) => void;
+  /** D-263 — open a standing slot's page (its queue), by series id. */
+  onOpenStanding?: (seriesId: string) => void;
 }) {
   const qc = useQueryClient();
   const { rsvpEvent, updateEvent, deleteEvent, createEvent, moveEventToCalendar, addMeetToEvent } = useExternalEventMutations();
@@ -999,6 +1004,7 @@ export default function MobileEventSheet({
         onClose={onClose}
         onAskNuvo={onAskNuvo ? handleAskNuvo : undefined}
         onEditTask={onEditTask}
+        onOpenStanding={onOpenStanding}
       />
     );
   }
@@ -1096,6 +1102,7 @@ function MobileSlotSheet({
   onClose,
   onAskNuvo,
   onEditTask,
+  onOpenStanding,
 }: {
   tap: Extract<CalendarTap, { kind: "slot" }>;
   childTasks: Task[];
@@ -1106,6 +1113,7 @@ function MobileSlotSheet({
   /** Handed the block's name as it stands (the field's, just committed). */
   onAskNuvo?: (name: string) => void;
   onEditTask?: (taskId: string) => void;
+  onOpenStanding?: (seriesId: string) => void;
 }) {
   const { slot } = tap;
   const store = useOptionalVertical();
@@ -1284,6 +1292,17 @@ function MobileSlotSheet({
           </div>
         </SheetSection>
 
+        {onOpenStanding && isStandingSlot(slot) && slot.recurrence_id && (
+          <PhoneStandingDoor
+            seriesId={slot.recurrence_id}
+            name={slot.title.trim() || "this slot"}
+            onOpen={() => {
+              closeFlushing();
+              onOpenStanding(slot.recurrence_id!);
+            }}
+          />
+        )}
+
         <SheetSection label="Reschedule">
           <ChipGrid cols={3}>
             <Chip onClick={() => moveTo(todayISO())}>Today</Chip>
@@ -1381,5 +1400,18 @@ function MobileSlotSheet({
         />
       )}
     </Sheet>
+  );
+}
+
+/** A standing slot's door on the phone (D-263): the queue's count on a
+ *  full-width act. The same queue the page reads. */
+function PhoneStandingDoor({ seriesId, name, onOpen }: { seriesId: string; name: string; onOpen: () => void }) {
+  const { queue } = useQueuedHead(seriesId);
+  return (
+    <div className="px-4 pt-1 pb-2">
+      <Button kind="primary" size="md" full onClick={onOpen} trailing={<span className="mono opacity-80">{queue.length} queued</span>}>
+        Open {name}
+      </Button>
+    </div>
   );
 }

@@ -207,6 +207,9 @@ export interface VTask {
   startTime: string | null;
   /** Inside a time slot — the slot carries the day/time; the task's own start_time is null. */
   slotId: string | null;
+  /** Queued in a standing slot's series (D-263) — homed there, so it's neither
+   *  loose nor the pull's to offer: its slot carries it. */
+  standingId?: string | null;
   /** An occurrence of a repeating series. Its series shows up on its own; one
    *  occurrence is never "the work" a week pulls in. */
   recurring?: boolean;
@@ -373,13 +376,14 @@ export function toVTask(t: Task, currentSprintId: string | null, today: string):
     // A slot is a calendar commitment — children ride the slot's block, so they
     // count as scheduled even though their own start_time is null.
     status: t.status === "done" ? "done" : t.start_time || t.slot_id ? "scheduled" : "ready",
-    loose: !t.project_id,
+    loose: !t.project_id && !t.standing_id,
     inbox: t.status === "inbox",
     sprint: Boolean(currentSprintId && t.sprint_id === currentSprintId),
     doDate: t.do_date,
     startTime: t.start_time,
     recurring: t.recurrence_id != null,
     slotId: t.slot_id,
+    standingId: t.standing_id ?? null,
     createdAt: t.created_at ?? null,
     completedAt: t.completed_at,
     // Derived, never stored: "agent" while a hand-off has it (D-250). The
@@ -771,7 +775,7 @@ export const looseTasksOfInitiative = (d: VerticalData, initiativeId: string) =>
 
 /** Loose captures parented only to a domain (e.g. "teach my kid to ride a bike"). */
 export const looseTasksOfDomain = (d: VerticalData, domainId: string) =>
-  d.tasks.filter((t) => t.domainId === domainId && !t.projectId && !t.initiativeId);
+  d.tasks.filter((t) => t.domainId === domainId && !t.projectId && !t.initiativeId && !t.standingId);
 
 // ── OKR alignment — work pointed at an outcome (a key result) ────────────────
 /** A key result's attainment, 0..100 — the Gain from baseline toward target. */

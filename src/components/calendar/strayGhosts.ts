@@ -30,6 +30,22 @@ export function sweepStrayGhosts(root: ParentNode): number {
   return n;
 }
 
+/** A block's element that outlived its event: FullCalendar no longer has the
+ *  event, but the element is still in the grid — its content gone, its wrapper
+ *  still wearing the selection ring and lift. Hidden, never removed (the node may
+ *  still be FullCalendar's). Safe mid-gesture: a block FullCalendar is drawing is
+ *  always one it has. */
+export function sweepOrphanBlocks(root: ParentNode, has: (id: string) => boolean): number {
+  let n = 0;
+  root.querySelectorAll<HTMLElement>(`.fc-event[data-block-id]:not(.fc-event-mirror):not([${STRAY_ATTR}])`).forEach((el) => {
+    const id = el.getAttribute("data-block-id");
+    if (!id || has(id)) return;
+    el.setAttribute(STRAY_ATTR, "");
+    n++;
+  });
+  return n;
+}
+
 /** The selected block was on the grid and now isn't — it was deleted, so its
  *  selection has nothing to light. A block selected *before* it lands (a fresh
  *  copy, an undo) was never in `prev`, so it is left alone. */

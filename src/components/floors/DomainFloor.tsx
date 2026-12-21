@@ -14,6 +14,8 @@
 // Domains don't ask for action — they ask to be kept. The voice lives in
 // lib/domainRead.ts and the marks in components/domain, shared with the phone.
 
+import { StandingTime, useDomainStanding } from "../standing/StandingParts";
+import { useAppNavigation } from "../../hooks/useAppNavigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVertical } from "../../hooks/useVertical";
 import { FloorGuide } from "../orientation/FloorGuide";
@@ -408,6 +410,10 @@ function DomainDetail({ domain, onBack, onOpenInitiative, onOpenProject }: { dom
           )}
         </section>
 
+        {/* ── Standing time — the domain's repeating slots, each a home for
+            queued work (D-263). Absent when there are none. ── */}
+        <StandingTimeSection domainId={domain.id} />
+
         {/* ── Nuvo's read — derived interpretation ── */}
         {reads.length > 0 && (
           <section className="fl-sec">
@@ -495,5 +501,16 @@ function MarkPicker({ domain }: { domain: Domain }) {
         </div>
       </Popover>
     </div>
+  );
+}
+
+function StandingTimeSection({ domainId }: { domainId: string }) {
+  const { openOverlay } = useAppNavigation();
+  if (!useDomainStanding(domainId).length) return null;
+  return (
+    <section className="fl-sec">
+      <SectionHeader title="Standing time" />
+      <StandingTime domainId={domainId} onOpen={(id) => openOverlay("standing", id)} />
+    </section>
   );
 }

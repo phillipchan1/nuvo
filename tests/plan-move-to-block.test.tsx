@@ -33,6 +33,8 @@ vi.mock("../src/hooks/useVertical", () => ({ useVertical: () => store }));
 vi.mock("../src/hooks/useSettings", () => ({ useSettings: () => ({ settings: { work_start_minutes: 480, work_end_minutes: 990 }, update: vi.fn() }) }));
 vi.mock("../src/hooks/useWorkingDays", () => ({ useWorkingDays: () => [[1, 2, 3, 4, 5], vi.fn()] }));
 vi.mock("../src/hooks/useCalendar", () => ({ useExternalEvents: () => ({ data: [] }) }));
+// D-263: no standing queues in this fixture.
+vi.mock("../src/hooks/useStandingQueue", () => ({ useQueuedForSeries: () => [] }));
 vi.mock("../src/hooks/useSlots", () => ({
   useSlotMutations: () => ({ updateSlot: vi.fn(), removeSlot: vi.fn() }),
   useSlots: () => ({ data: [] }),

@@ -1,6 +1,6 @@
 /**
  * Worker-side agent / MCP reads and writes. Every query is scoped by
- * `store.userId`. Calendar provider writes stay blocked.
+ * `store.userId`. Calendar provider writes go through `agentCalendars.ts`.
  */
 import type { AgentContext, SlateProject } from "../../supabase/functions/agent/contextShape.ts";
 import { applyEffectiveStatus, projectTaskRollup } from "../../supabase/functions/agent/projectStatusCore.ts";
@@ -31,6 +31,12 @@ import {
 } from "../../supabase/functions/_shared/dayShape.ts";
 import { completionStamp, FALLBACK_PLANNED_MINUTES } from "../../supabase/functions/_shared/completedWork.ts";
 import { sizeSlotToCount } from "../../supabase/functions/_shared/slotSizing.ts";
+import { checkConfirmation } from "../../supabase/functions/agent/confirmDestructive.ts";
+import {
+  executeCalendarTool,
+  snapshotWritableCalendars,
+  type CalendarToolOpts,
+} from "./agentCalendars.ts";
 import {
   assertOwnedFks,
   contacts,
@@ -47,10 +53,16 @@ import {
 
 const MISSING = JSON.stringify({ error: "not found" });
 const FORBIDDEN_FK = JSON.stringify({ error: "not found" });
-const CALENDAR_BLOCKED = JSON.stringify({
-  error: "calendar provider writes stay on Supabase",
-  stay_on_supabase: true,
-});
+const CALENDAR_TOOLS = new Set([
+  "move_event",
+  "create_calendar_event",
+  "reschedule_event",
+  "cancel_event",
+  "decline_event",
+  "duplicate_event",
+  "rsvp_event",
+  "propose_invite",
+]);
 
 export function resolveTz(raw: unknown): string {
   if (typeof raw !== "string" || !raw) return FALLBACK_TZ;
@@ -83,23 +95,25 @@ export async function buildSnapshot(
   const start = rangeStart ?? new Date(nowMs - 7 * 86_400_000).toISOString();
   const end = rangeEnd ?? new Date(nowMs + 7 * 86_400_000).toISOString();
 
-  const [domains, initiatives, projects, tasks, slots, labels, settingsRows, events, sprints] = await Promise.all([
-    listOwned(store, "domains"),
-    listOwned(store, "initiatives"),
-    listOwned(store, "projects"),
-    listOwned(store, "tasks"),
-    listOwned(store, "slots"),
-    listOwned(store, "labels"),
-    listOwned(store, "user_settings"),
-    store.sql`
+  const [domains, initiatives, projects, tasks, slots, labels, settingsRows, events, sprints, writableCalendars] =
+    await Promise.all([
+      listOwned(store, "domains"),
+      listOwned(store, "initiatives"),
+      listOwned(store, "projects"),
+      listOwned(store, "tasks"),
+      listOwned(store, "slots"),
+      listOwned(store, "labels"),
+      listOwned(store, "user_settings"),
+      store.sql`
       SELECT id, title, start_at, end_at, all_day, busy, location, calendar_id, account_id, provider_event_id, recurring_event_id
       FROM external_events
       WHERE user_id = ${store.userId}
         AND start_at < ${end}
         AND end_at > ${start}
     ` as Promise<Record<string, unknown>[]>,
-    listOwned(store, "sprints"),
-  ]);
+      listOwned(store, "sprints"),
+      snapshotWritableCalendars(store),
+    ]);
 
   const settings = settingsRows[0] ?? null;
   const visibility = makeEventVisibility(settings);
@@ -162,7 +176,7 @@ export async function buildSnapshot(
     scheduled,
     ...week,
     events: visibleEvents,
-    writableCalendars: [],
+    writableCalendars,
     labels: labels.map((l) => ({ id: String(l.id), name: String(l.name ?? "") })),
     vertical: { domains, initiatives, projects },
   };
@@ -307,10 +321,12 @@ export async function executeOwnedTool(
   name: string,
   args: Record<string, unknown>,
   tz?: string,
+  opts?: CalendarToolOpts,
 ): Promise<string> {
   // The caller's zone reads every local wall time a tool is handed. The tool
   // definitions promise America/Los_Angeles, which is FALLBACK_TZ.
   const zone = resolveTz(tz ?? args.timezone);
+  if (CALENDAR_TOOLS.has(name)) return executeCalendarTool(store, name, args, zone, opts);
   switch (name) {
     case "get_snapshot":
       return JSON.stringify(await buildSnapshot(store, asId(args.range_start) ?? undefined, asId(args.range_end) ?? undefined, zone));
@@ -356,8 +372,11 @@ export async function executeOwnedTool(
       );
     case "restore_task":
       return setTaskStatus(store, args.id ?? args.task_id, "inbox");
-    case "purge_task":
+    case "purge_task": {
+      const confirmation = checkConfirmation(name, args, opts?.turnId ?? crypto.randomUUID());
+      if (!confirmation.ok) return JSON.stringify({ error: confirmation.error ?? "confirmation required" });
       return removeRow(store, "tasks", args.id ?? args.task_id);
+    }
     case "plan_task": {
       const doDate = isoDate(args.do_date);
       if (!doDate) return badArg("do_date must be YYYY-MM-DD");
@@ -491,15 +510,6 @@ export async function executeOwnedTool(
       `;
       return JSON.stringify(rows);
     }
-    case "move_event":
-    case "create_calendar_event":
-    case "reschedule_event":
-    case "cancel_event":
-    case "decline_event":
-    case "duplicate_event":
-    case "rsvp_event":
-    case "propose_invite":
-      return CALENDAR_BLOCKED;
     case "create_recurring_task":
     case "update_recurring_task":
     case "end_recurring_task":

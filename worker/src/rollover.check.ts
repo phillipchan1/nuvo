@@ -225,6 +225,77 @@ await db.query(`UPDATE tasks SET do_date = $1, roll_count = 9 WHERE id = $2`, [T
 const trashed = await repairWronglyCarried(sql, [oct29], "trash");
 ok(trashed === 1 && (await row(oct29)).status === "trashed", "trash mode sends one to the Trash instead");
 
+
+// ── D-263 · a standing slot's missed work (docs/slot-queue.md §6 I5, I4) ─────
+{
+  const weekly = id(), daily = id();
+  for (const [sid, freq] of [[weekly, "weekly"], [daily, "daily"]] as const) {
+    await db.query(
+      `INSERT INTO recurrences (id, user_id, kind, freq, anchor_date) VALUES ($1, $2, 'slot', $3, '2026-11-01')`,
+      [sid, ME, freq],
+    );
+  }
+  const occ = async (series: string, date: string) => {
+    const oid = id();
+    await db.query(
+      `INSERT INTO slots (id, user_id, title, do_date, start_time, duration_minutes, recurrence_id, recurrence_date)
+       VALUES ($1, $2, 'Leadership strategy', $3::date, ($3::text || 'T22:00:00Z')::timestamptz, 120, $4, $3::date)`,
+      [oid, ME, date, series],
+    );
+    return oid;
+  };
+  const thuPassed = await occ(weekly, "2026-11-12");
+  await occ(weekly, "2026-11-19"); // next week — not this one
+  const friPassed = await occ(daily, "2026-11-13");
+  const satToday = await occ(daily, TODAY);
+  const sprint = id();
+  await db.query(`INSERT INTO sprints (id, user_id, week_start) VALUES ($1, $2, '2026-11-09')`, [sprint, ME]);
+
+  const qtask = async (title: string, series: string, order: number, slot: string | null, date: string | null) => {
+    const tid = await task({ title, doDate: date, slotId: slot, status: date ? "planned" : "backlog" });
+    await db.query(`UPDATE tasks SET standing_id = $1, standing_order = $2, sprint_id = $3 WHERE id = $4`, [
+      series, order, slot ? sprint : null, tid,
+    ]);
+    return tid;
+  };
+  const waiting1 = await qtask("Waiting one", weekly, 1, null, null);
+  const waiting2 = await qtask("Waiting two", weekly, 2, null, null);
+  const missedA = await qtask("Missed A", weekly, 0.2, thuPassed, "2026-11-12");
+  const missedB = await qtask("Missed B", weekly, 0.4, thuPassed, "2026-11-12");
+  const daySlip = await qtask("Daily slip", daily, 0, friPassed, "2026-11-13");
+
+  const movedNow = await rolloverUserTasks(sql, ME, TODAY);
+  type QRow = { do_date: string | null; slot_id: string | null; sprint_id: string | null; status: string; standing_id: string | null; standing_order: number | null; roll_count: number };
+  const qrow = async (tid: string) =>
+    (await db.query<QRow>(`SELECT do_date::text, slot_id, sprint_id, status, standing_id, standing_order, roll_count FROM tasks WHERE id = $1`, [tid])).rows[0];
+
+  const a = await qrow(missedA), b = await qrow(missedB);
+  ok(a.do_date === null && a.slot_id === null && a.sprint_id === null && a.status === "backlog", "a missed sitting with no later one this week goes back to the queue, undated and off the week");
+  ok(a.standing_id === weekly && b.standing_id === weekly, "…still homed by its slot");
+  const w1 = await qrow(waiting1);
+  ok((a.standing_order ?? 9) < (b.standing_order ?? 9) && (b.standing_order ?? 9) < (w1.standing_order ?? 0), "…at the FRONT, keeping its order among the missed");
+  ok(a.roll_count === 2, `…and it carries the miss (↻${a.roll_count}d)`);
+  const d = await qrow(daySlip);
+  ok(d.slot_id === satToday && d.do_date === TODAY && d.sprint_id === sprint && d.status === "planned", "a daily slot's miss goes to the next sitting this week, still committed");
+  ok(movedNow.includes(missedA) && movedNow.includes(daySlip), "the standing moves are reported as rolled");
+  ok((await qrow(waiting2)).do_date === null, "queued work that was never committed is untouched");
+
+  // I4 — deleting the series never strands its queue.
+  const proj = id();
+  await db.query(`INSERT INTO projects (id, user_id, name) VALUES ($1, $2, 'Org design')`, [proj, ME]);
+  await db.query(`UPDATE tasks SET project_id = $1 WHERE id = $2`, [proj, waiting2]);
+  await db.query(`DELETE FROM recurrences WHERE id = $1`, [weekly]);
+  const l1 = await qrow(waiting1), l2 = await qrow(waiting2);
+  ok(l1.standing_id === null && l1.status === "inbox", "a deleted series sends loose queued work to the Inbox");
+  ok(l2.standing_id === null && l2.status === "backlog", "…and project work back to its project");
+  const n = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM tasks WHERE user_id = $1 AND status = 'backlog' AND parent_task_id IS NULL
+       AND project_id IS NULL AND initiative_id IS NULL AND sprint_id IS NULL AND standing_id IS NULL`,
+    [ME],
+  );
+  ok(n.rows[0].n === 0, `no backlog row is left without a home (${n.rows[0].n})`);
+}
+
 if (fails.length) {
   console.error(`rollover.check: ${fails.length} of ${checks} failed`);
   for (const f of fails) console.error(`  ✗ ${f}`);

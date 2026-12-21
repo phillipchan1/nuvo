@@ -30,7 +30,7 @@ import { useTrackedRef } from "../hooks/useTrackedRef";
 import { SlotPopover } from "./SlideOver";
 import { deriveSlotTitle, slotMinutesFor } from "../lib/slots";
 import { toDateISO } from "../lib/dates";
-import { DEFAULT_DURATION_MINUTES, type ExternalEvent, type Slot, type Task } from "../lib/types";
+import { DEFAULT_DURATION_MINUTES, type CalendarAccount, type ExternalEvent, type Slot, type Task } from "../lib/types";
 import type { VerticalData } from "../lib/vertical";
 import { VerticalStoreProvider, type VerticalStore } from "../hooks/useVertical";
 import { supabase } from "../lib/supabase";
@@ -116,6 +116,19 @@ const SLOTS: Slot[] = [
 
 const EVENTS: ExternalEvent[] = [
   {
+    id: "e2",
+    account_id: "a1",
+    provider_event_id: "pe2",
+    calendar_id: "c1",
+    title: "Dinner",
+    start_at: at(17).toISOString(),
+    end_at: at(20).toISOString(),
+    all_day: false,
+    location: null,
+    busy: true,
+    self_rsvp: null,
+  } as ExternalEvent,
+  {
     id: "e1",
     account_id: "a1",
     provider_event_id: "pe1",
@@ -129,6 +142,10 @@ const EVENTS: ExternalEvent[] = [
     self_rsvp: null,
   } as ExternalEvent,
 ];
+
+const ACCOUNTS = [
+  { id: "a1", provider: "google", sync_direction: "two_way", email: "fixture@example.test", calendars: [] },
+] as unknown as CalendarAccount[];
 
 const VERTICAL: VerticalData = {
   domains: [
@@ -169,6 +186,7 @@ function GatherInner() {
   const [railRef, railEl] = useTrackedRef<HTMLDivElement>();
   const [slots, setSlots] = useState<Slot[]>(SLOTS);
   const [tasks, setTasks] = useState<Task[]>(TASKS);
+  const [events, setEvents] = useState<ExternalEvent[]>(EVENTS);
   const [log, setLog] = useState<string[]>([]);
   const [open, setOpen] = useState<{ slot: Slot; anchor: DOMRect; focusTitle: boolean } | null>(null);
   const say = (line: string) => setLog((l) => [line, ...l].slice(0, 10));
@@ -260,7 +278,20 @@ function GatherInner() {
     removeSlot: (s: Slot) => setSlots((prev) => prev.filter((x) => x.id !== s.id)),
   } as unknown as ReturnType<typeof useSlotMutations>;
 
-  const noop = {} as unknown as ReturnType<typeof useExternalEventMutations>;
+  // Delete is modelled (optimistic drop, like the real cache) so a deleted
+  // event's leftovers can be checked here; the rest of the event writes log.
+  const eventMutations = new Proxy(
+    {
+      deleteEvent: ({ id }: { id: string }) => {
+        say(`delete event · ${id}`);
+        // As the real cache does it: the optimistic drop after an await, then
+        // the refetch hands back a fresh array.
+        void Promise.resolve().then(() => setEvents((prev) => prev.filter((e) => e.id !== id)));
+        window.setTimeout(() => setEvents((prev) => [...prev]), 600);
+      },
+    } as Record<string, unknown>,
+    { get: (target, key: string) => target[key] ?? ((...a: unknown[]) => say(`${key}(${a.length})`)) },
+  ) as unknown as ReturnType<typeof useExternalEventMutations>;
   const noopRec = {} as unknown as ReturnType<typeof useRecurrenceMutations>;
   const inbox = tasks.filter((t) => !t.slot_id && !t.start_time && !t.do_date);
   const [a, b] = inbox;
@@ -332,10 +363,10 @@ function GatherInner() {
             <CalendarPane
               view="timeGridDay"
               tasks={tasks.filter((t) => t.start_time || t.slot_id || t.do_date)}
-              events={EVENTS}
+              events={events}
               slots={slots}
               slotTasks={slotTasks}
-              accounts={[]}
+              accounts={ACCOUNTS}
               settings={undefined}
               now={at(7)}
               taskAccent={() => null}
@@ -344,7 +375,7 @@ function GatherInner() {
               slotProject={(s) => (s.project_id === "p2" ? { name: "Other project", color: "#5f8f7a" } : null)}
               taskProject={(t) => (t.project_id === "p1" ? "Site relaunch" : null)}
               mutations={mutations}
-              eventMutations={noop}
+              eventMutations={eventMutations}
               slotMutations={slotMutations}
               recurrenceMutations={noopRec}
               onOpenTask={() => {}}

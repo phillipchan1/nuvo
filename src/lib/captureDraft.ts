@@ -19,6 +19,7 @@ import { captureTitle, resolveRoute, type ParsedCapture, type RouteTarget } from
 import type { RecurrenceRule } from "./recurrence";
 import { DEFAULT_PROJECT_DURATION_MINUTES, type Label } from "./types";
 import { toDateISO } from "./dates";
+import { hasHome } from "../../supabase/functions/_shared/planningRules.ts";
 
 /** Where the add box is. Everything optional: the rail's Inbox passes nothing. */
 export interface CaptureContext {
@@ -35,6 +36,9 @@ export interface CaptureContext {
   durationMinutes?: number | null;
   /** Insert position within the host's list (add above / below). */
   sortOrder?: number;
+  /** D-263 — the host is a standing slot's queue: an undated line joins it
+   *  (homed, backlog) at `order`. A typed date still wins (it is then dated work). */
+  standing?: { id: string; order: number } | null;
 }
 
 export interface CaptureEnv {
@@ -158,9 +162,11 @@ export function draftFromCapture(
       initiative_id: home.initiative_id,
       domain_id: home.domain_id,
       sort_order: ctx.sortOrder,
+      ...(ctx.standing && !doDate ? { standing_id: ctx.standing.id, standing_order: ctx.standing.order } : {}),
       // Filed work with no day rests in its home's backlog, not in triage — but
       // a `#domain` tag alone is not a home (D-260): it stays in the Inbox.
-      status: !doDate && (home.project_id || home.initiative_id) ? "backlog" : undefined,
+      // One rule for both: the kernel's (a standing slot's queue is a home, D-263).
+      status: !doDate && hasHome({ ...home, standing_id: ctx.standing?.id ?? null }) ? "backlog" : undefined,
     },
   };
 }

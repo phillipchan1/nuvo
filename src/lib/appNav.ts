@@ -31,7 +31,10 @@ export type OverlayKind =
   | "upkeep"
   // Memory (docs/memory.md) — its own page over everything, history-backed
   // so Esc / Back / ⌘[ leave it like every other overlay.
-  | "memory";
+  | "memory"
+  // A standing slot's page (D-263) — its queue and sittings. `overlayId` is
+  // the SERIES id (recurrences.id), which outlives every occurrence.
+  | "standing";
 
 export type SettingsSection = "appearance" | "schedule" | "reminders" | "connections" | "inbound" | "notion" | "apps" | "labels" | "shortcuts" | "desktop" | "account" | "billing" | "about";
 

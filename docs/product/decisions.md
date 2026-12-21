@@ -10274,7 +10274,40 @@ a scatter of boxes that still look like events; open time is already visible as 
 **Anchor.** **D1 · D7** keep their answer (the day closes); strains **P9** less than before. Four
 no's: no pool, one name retired (*Yours*), nothing new. *Status: built on `claude/remove-yours`.*
 
-**D-263 · 2026-11-25 · Reminders reach the native apps: real OS notifications on the Mac, APNs
+
+**D-263 · 2026-12-20 · A standing slot is a home: its work waits in a queue for a time, and counts only once it's in a week.**
+*(Asked by the operator: "if I have a list of things… that deal with the slot overall… when this
+slot comes I know exactly what I'm going to be working on"; then, choosing the sittings view: "it
+can be like projects where tasks defined in projects are not treated as inbox because they're
+waiting for a time… projects tasks really only count when they're in a week"; and "from a data
+perspective, nothing ever gets lost.")*
+
+→ **The rule.** `restingTaskStatus` gains one home: under a project, an initiative, the week **or a
+standing slot** → `backlog`; else → `inbox`. Membership is explicit (`tasks.standing_id` → the
+slot's **series**). It is never inferred from a domain match, so D-260 holds: a `#domain` capture
+still lands in the Inbox, and putting it in the slot is sorting it.
+→ **Only this week's sitting writes a date** (P2). Later sittings are a **forecast** computed from
+queue order, never stored, because `updateSeries` deletes and re-stamps future occurrences and
+would wipe a queue kept on them.
+→ **Unfinished work goes back to the front of the queue**, not to tomorrow's anytime row. It goes
+to the next occurrence if one exists in the same week. `roll_count` keeps counting, and the Review
+still sees the miss.
+→ **Nothing gets lost:** ten invariants in [`slot-queue.md`](../slot-queue.md) §6, among them a DB
+check that no `backlog` row lacks a home, and a trigger that re-rests a deleted series' queue.
+→ **All the slots live on the Domain** (a *Standing time* section on both shells), not a new page.
+
+**Anchor.** Closes **D2** for a standing slot's next sitting; touches **W7**. Strains **P10**, paid
+for: no fifth pool (the queue is backlog), and one new word, **queue**. It is not *inbox*,
+*waiting* (D5's word) or *backlog* (the pool). **P3** holds (Sunday proposes the head of the queue,
+you commit it). Four no's: no pool · one name · works empty and messy · any account with one
+repeating block.
+*Rejected in the same pass:* storing later sittings as pencilled dates (breaks P2, and dies on a
+repeat edit). A **Slots** destination in the sidebar or a sixth phone tab (P10). A **Slots** tab on
+the Schedule (its tabs are views of time). Using a project as the slot's list (a perpetual theme
+never ships).
+*Status: built 2026-12-20 on `claude/slot-queue-spec` (unmerged; schema not yet on production). Agent twins and the I1 check still to come — [`slot-queue.md`](../slot-queue.md).*
+
+**D-264 · 2026-11-25 · Reminders reach the native apps: real OS notifications on the Mac, APNs
 on the iPhone.**
 
 D-105 allowed push with consent and built it — but only as Web Push, which needs a service

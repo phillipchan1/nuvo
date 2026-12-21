@@ -35,6 +35,7 @@ import type { Sql } from "./db.ts";
  * on the day and tests can pin it.
  */
 export async function rolloverUserTasks(sql: Sql, userId: string, today: string): Promise<string[]> {
+  const standing = await rolloverStandingTasks(sql, userId, today);
   const rows = (await sql`
     UPDATE tasks t
     SET do_date = ${today}::date,
@@ -76,5 +77,74 @@ export async function rolloverUserTasks(sql: Sql, userId: string, today: string)
     SET last_rollover_date = ${today}::date, updated_at = now()
     WHERE user_id = ${userId}
   `;
-  return rows.map((r) => r.id);
+  return [...standing, ...rows.map((r) => r.id)];
+}
+
+/**
+ * D-263 (docs/slot-queue.md §6, I5) — work committed to a standing slot's
+ * sitting that passed undone does NOT land on today's anytime row: that day has
+ * no time kept for it. It goes to the series' next sitting in the same week if
+ * there is one (still committed, still in the week), else back to the FRONT of
+ * the slot's queue — undated, off the week, in the backlog, homed by the series.
+ * `roll_count` grows either way (D-147), so a task that keeps missing shows it.
+ *
+ * Runs before the general rollover, which then never sees these rows: they are
+ * either in a future sitting or undated. Several rows from one series keep
+ * their relative order at the front.
+ */
+export async function rolloverStandingTasks(sql: Sql, userId: string, today: string): Promise<string[]> {
+  const due = (await sql`
+    SELECT tk.id, tk.standing_id, tk.standing_order, s.do_date::text AS eff,
+      (SELECT s2.id || '|' || s2.do_date::text
+         FROM slots s2
+        WHERE s2.user_id = ${userId}
+          AND s2.recurrence_id = tk.standing_id
+          AND s2.do_date >= ${today}::date
+          AND s2.do_date < (date_trunc('week', s.do_date)::date + 7)
+        ORDER BY s2.do_date, s2.start_time
+        LIMIT 1) AS next_sitting
+    FROM tasks tk
+    JOIN slots s ON s.id = tk.slot_id
+    WHERE tk.user_id = ${userId}
+      AND tk.standing_id IS NOT NULL
+      AND tk.status IN ('inbox', 'planned')
+      AND tk.parent_task_id IS NULL
+      AND s.do_date < ${today}::date
+    ORDER BY tk.standing_order DESC NULLS LAST, tk.created_at DESC
+  `) as { id: string; standing_id: string; standing_order: number | null; eff: string; next_sitting: string | null }[];
+
+  const moved: string[] = [];
+  const fronts = new Map<string, number>();
+  for (const r of due) {
+    if (r.next_sitting) {
+      const [slotId, doDate] = r.next_sitting.split("|");
+      await sql`
+        UPDATE tasks
+        SET slot_id = ${slotId}, do_date = ${doDate}::date, start_time = NULL, status = 'planned',
+            roll_count = roll_count + (${today}::date - ${r.eff}::date), updated_at = now()
+        WHERE id = ${r.id} AND user_id = ${userId}
+      `;
+    } else {
+      let front = fronts.get(r.standing_id);
+      if (front === undefined) {
+        const q = (await sql`
+          SELECT min(standing_order) AS m FROM tasks
+          WHERE user_id = ${userId} AND standing_id = ${r.standing_id}
+            AND status IN ('inbox', 'backlog', 'planned')
+        `) as { m: number | null }[];
+        front = (q[0]?.m ?? 0);
+      }
+      front -= 1;
+      fronts.set(r.standing_id, front);
+      await sql`
+        UPDATE tasks
+        SET slot_id = NULL, do_date = NULL, start_time = NULL, sprint_id = NULL,
+            standing_order = ${front}, status = 'backlog',
+            roll_count = roll_count + (${today}::date - ${r.eff}::date), updated_at = now()
+        WHERE id = ${r.id} AND user_id = ${userId}
+      `;
+    }
+    moved.push(r.id);
+  }
+  return moved;
 }

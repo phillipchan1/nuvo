@@ -23,7 +23,10 @@
     "../supabase/functions/agent/prompt.ts",
     "../supabase/functions/agent/suggestions.ts",
     "../supabase/functions/agent/sanitizeReply.ts",
-    "../supabase/functions/agent/contextShape.ts"
+    "../supabase/functions/agent/contextShape.ts",
+    "../supabase/functions/agent/calendars.ts",
+    "../supabase/functions/agent/confirmDestructive.ts",
+    "../supabase/functions/agent/toolNotes.ts"
   ],
   "exclude": ["src/**/*.check.ts", "src/isolationDb.ts", "src/pgliteSql.ts"]
 }

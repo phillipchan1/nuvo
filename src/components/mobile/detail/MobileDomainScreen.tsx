@@ -16,6 +16,7 @@
 // and "Parked here" is an editable list with a composer, because capture on a
 // phone is the point.
 
+import { StandingTime, useDomainStanding } from "../../standing/StandingParts";
 import { useMemo, useState } from "react";
 import {
   domainKeptCount,
@@ -73,6 +74,7 @@ export default function MobileDomainScreen({
   id,
   onOpenInitiative,
   onOpenProject,
+  onOpenStanding,
   onClose,
 }: {
   d: VerticalData;
@@ -80,6 +82,9 @@ export default function MobileDomainScreen({
   id: string;
   onOpenInitiative: (id: string) => void;
   onOpenProject: (id: string) => void;
+  /** D-263 — open a standing slot's page, by series id. Omitted, Standing time
+   *  doesn't show (a harness). */
+  onOpenStanding?: (seriesId: string) => void;
   /** Deleting the domain closes the sheet — there's nothing left to show. */
   onClose?: () => void;
 }) {
@@ -339,6 +344,9 @@ export default function MobileDomainScreen({
         </div>
       </Section>
 
+      {/* ── Standing time — repeating slots that hold queued work (D-263) ── */}
+      {onOpenStanding && <PhoneStandingTime domainId={dom.id} onOpen={onOpenStanding} />}
+
       {/* ── Nuvo's read — derived interpretation, no AI call ── */}
       <Section label="Nuvo's read">
         {/* Read, not decorated: a mark in the read's tone, then the words. */}
@@ -390,5 +398,15 @@ function GainNum({ n, unit, label }: { n: string; unit: string; label: string })
       </div>
       <div className="text-caption text-muted">{label}</div>
     </div>
+  );
+}
+
+function PhoneStandingTime({ domainId, onOpen }: { domainId: string; onOpen: (seriesId: string) => void }) {
+  const mine = useDomainStanding(domainId);
+  if (!mine.length) return null;
+  return (
+    <Section label="Standing time">
+      <StandingTime domainId={domainId} onOpen={onOpen} phone />
+    </Section>
   );
 }

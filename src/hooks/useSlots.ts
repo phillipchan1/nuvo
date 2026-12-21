@@ -403,6 +403,7 @@ export function useSlotMutations() {
       do_date: t.do_date,
       start_time: t.start_time,
       slot_id: t.slot_id,
+      standing_id: t.standing_id ?? null,
     }));
 
   /**

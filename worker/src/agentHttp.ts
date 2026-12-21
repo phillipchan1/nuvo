@@ -50,7 +50,7 @@ export async function handleAgent(c: Context<AppEnv>): Promise<Response> {
       typeof body.tool === "object" && body.tool && "args" in body.tool
         ? ((body.tool as { args?: Record<string, unknown> }).args ?? {})
         : ((body.args as Record<string, unknown> | undefined) ?? {});
-    const result = await executeOwnedTool(store, name, args ?? {}, resolveTz(body.tz));
+    const result = await executeOwnedTool(store, name, args ?? {}, resolveTz(body.tz), { env: c.env });
     return json({ result }, 200, OPEN_CORS);
   }
 
@@ -102,6 +102,7 @@ export async function handleAgent(c: Context<AppEnv>): Promise<Response> {
 
   (async () => {
     try {
+      const turnId = crypto.randomUUID();
       const turn = await runAgentTurn({
         messages: oaiMessages,
         tools: [...TOOL_DEFINITIONS, buildPointAtTool(manifest)],
@@ -110,7 +111,18 @@ export async function handleAgent(c: Context<AppEnv>): Promise<Response> {
           model: "gpt-4.1",
           headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         }),
-        execute: async (name, args) => ({ result: await executeOwnedTool(store, name, args, tz) }),
+        execute: async (name, args) => {
+          const result = await executeOwnedTool(store, name, args, tz, { env: c.env, turnId });
+          try {
+            const parsed = JSON.parse(result) as { invite?: unknown };
+            if (parsed && typeof parsed === "object" && parsed.invite) {
+              return { result, invite: parsed.invite };
+            }
+          } catch {
+            /* result is not JSON */
+          }
+          return { result };
+        },
         onText: async (chunk) => {
           await sse({ t: "c", v: chunk });
         },

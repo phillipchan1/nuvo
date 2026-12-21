@@ -27,6 +27,7 @@ import { fetchAllTasks, patchCaches, putTaskInCaches } from "./useTasks";
 import { insertSlotCache, patchSlotCaches } from "./useSlots";
 import { invalidateWhenSafe, makeOp, queueWrite, runWithoutOwingPreserve, settleWrite, type SyncTable } from "../lib/sync";
 import { planningWeekStartISO } from "../lib/dates";
+import { commitToSittingPatch } from "../../supabase/functions/_shared/planningRules.ts";
 import { isStaleBlock } from "../lib/compose";
 import { sameDirectory } from "../lib/verticalDirectory";
 import { DEFAULT_DOMAIN_SYMBOL, normalizeDomainSymbol } from "../lib/domainSymbolKeys";
@@ -1572,10 +1573,10 @@ export function VerticalProvider({ children }: { children: ReactNode }) {
           if (!s.taskIds.length) continue;
           // children ride the slot's day, lose their own block, and join the
           // committed week (status leaves 'inbox'/'backlog' → planned)
-          const patch: Record<string, unknown> = {
-            slot_id: s.slotId, do_date: s.doDateISO, start_time: null, status: "planned",
-          };
-          if (sprintId) patch.sprint_id = sprintId;
+          // The kernel's commit (D-263): the same patch a tap on a standing
+          // slot's page writes, so Sunday and the page can't disagree.
+          const patch: Record<string, unknown> = { ...commitToSittingPatch({ id: s.slotId, do_date: s.doDateISO }, sprintId) };
+          if (!sprintId) delete patch.sprint_id;
           await patchTasks(s.taskIds, patch as Partial<Task>);
         }
         invalidateWhenSafe(qc, "slots", ["slots"]);

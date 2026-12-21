@@ -58,6 +58,7 @@ const TaskPopover = lazy(() => import("./SlideOver").then((m) => ({ default: m.T
 const EventPopover = lazy(() => import("./SlideOver").then((m) => ({ default: m.EventPopover })));
 const SlotPopover = lazy(() => import("./SlideOver").then((m) => ({ default: m.SlotPopover })));
 const MemoryPage = lazy(() => import("./memory/MemoryPage"));
+const StandingPage = lazy(() => import("./standing/StandingPage"));
 
 // Stable empties: a fresh `[]` default on every render is a new calendar input.
 const EMPTY_TASKS: Task[] = [];
@@ -652,7 +653,7 @@ export default function Planner({
   // answered its hotkeys: ↵ opened the *selected task* and navigated straight
   // over the record you were reading.
   const recordOpen = overlay === "project-record" || overlay === "initiative-record";
-  const anyModalOpen = showCmd || showSettings || showEvening || showUpkeep || recordOpen || Boolean(taskPanel) || Boolean(eventPanel) || Boolean(slotPanel) || Boolean(recordTask)
+  const anyModalOpen = overlay === "standing" || showCmd || showSettings || showEvening || showUpkeep || recordOpen || Boolean(taskPanel) || Boolean(eventPanel) || Boolean(slotPanel) || Boolean(recordTask)
     // The shortcuts sheet is read with the keys it lists — pressing one must not
     // fire it behind the sheet.
     || overlay === "shortcuts";
@@ -887,6 +888,10 @@ export default function Planner({
               onCloseTask={closeOverlay}
               onConvertTaskToEvent={handleConvertTaskToEvent}
               focusTitle={focusSlotTitle}
+              onOpenStanding={(seriesId) => {
+                setFocusSlotTitle(false);
+                navigate({ overlay: "standing", overlayId: seriesId, overlaySubId: null }, "replace");
+              }}
               onClose={() => {
                 setFocusSlotTitle(false);
                 if (overlaySubId) navigate({ overlay: "none", overlayId: null, overlaySubId: null });
@@ -950,6 +955,15 @@ export default function Planner({
           recurrenceMutations={recurrenceMutations}
           onClose={closeOverlay}
         />
+        </Suspense>
+      )}
+      {overlay === "standing" && overlayId && (
+        <Suspense fallback={null}>
+          <StandingPage
+            seriesId={overlayId}
+            onClose={closeOverlay}
+            onOpenTask={(t) => openOverlay("task-record", t.id)}
+          />
         </Suspense>
       )}
       {overlay === "memory" && (
