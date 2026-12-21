@@ -1,7 +1,7 @@
 # A standing slot's queue — work that waits for its time, and nothing that falls out
 
-**Status:** **built 2026-12-20** (D-263) on `claude/slot-queue-spec` — not yet merged, and the
-§3 schema is **not yet applied to production Neon**. Built: the kernel (§4, §5), the columns + the
+**Status:** **shipped 2026-12-20** (D-263) — on master as `ee8c816f`; the §3 schema is applied
+to production Neon (backup branch `pre-slot-queue-20261220`) and the API Worker is deployed. Built: the kernel (§4, §5), the columns + the
 I4 trigger, rollover (I5), the series guards (I3, I4), `useStandingQueue`, the slot's page (C) on
 both shells, the popover and phone-sheet door (B), the Domain's **Standing time**, and layer 0
 reading the queue first. **Not yet:** the agent's twins (§10.1), the I1 check (waits on a prod
