@@ -6,7 +6,7 @@ import '../method/method.css'
 import './vs.css'
 import { ACCESS_MAILTO } from '../config'
 import { CtaGroup, NavOpenAppCtas } from '../components/CtaButtons'
-import type { Shot, VsPage } from './content'
+import type { Demo, Shot, VsPage } from './content'
 
 /* ═══════════════════════════════════════════════════════════════════════════
    /vs/:competitor — an honest comparison, in the site's frame.
@@ -30,66 +30,43 @@ function Statement({ text }: { text: string }) {
   )
 }
 
-function Ghost({ kind }: { kind: 'them' | 'nuvo' }) {
-  if (kind === 'them') {
-    return (
-      <div className="vs-ghost-list" aria-hidden>
-        {[72, 54, 86, 40, 64].map((w, i) => (
-          <span key={i} style={{ '--w': `${w}%` } as CSSProperties} />
-        ))}
-      </div>
-    )
-  }
+/** A capture. The hero loads first; every other one waits until it's near. */
+export function ShotFigure({ shot, hero = false }: { shot: Shot; hero?: boolean }) {
   return (
-    <div className="vs-ghost-grid" aria-hidden>
-      {[
-        [8, 0, 22],
-        [40, 1, 18],
-        [26, 2, 30],
-        [60, 3, 16],
-      ].map(([top, col, h], i) => (
-        <span key={i} style={{ '--t': `${top}%`, '--c': col, '--h': `${h}%` } as CSSProperties} />
-      ))}
-    </div>
-  )
-}
-
-/** A screenshot slot. A capture when `src` is set; otherwise a borrowed product
- *  scene, or a placeholder frame that holds the slot's size until one lands. */
-export function ShotFigure({ shot, wide = false }: { shot: Shot; wide?: boolean }) {
-  let body
-  if (shot.src) {
-    body = (
+    <figure className={`vs-shot${hero ? ' is-hero' : ''}`} data-shot={shot.id}>
       <img
         className="vs-shot-img"
         src={shot.src}
         alt={shot.alt}
-        width={shot.width}
-        height={shot.height}
-        loading="lazy"
+        width={1600}
+        height={1000}
+        loading={hero ? 'eager' : 'lazy'}
         decoding="async"
       />
-    )
-  } else if (shot.scene) {
-    body = <div className="vs-shot-scene">{shot.scene}</div>
-  } else {
-    const panes = shot.panes ?? [['nuvo', 'Nuvo'] as const]
-    body = (
-      <div className="vs-shot-frame" role="img" aria-label={shot.alt}>
-        {panes.map(([kind, label]) => (
-          <div key={label} className={`vs-pane is-${kind}`}>
-            <span className="k-label vs-pane-label">{label}</span>
-            <Ghost kind={kind} />
-          </div>
-        ))}
-        <span className="vs-shot-pending">Screenshot to come</span>
-      </div>
-    )
-  }
-  return (
-    <figure className={`vs-shot${wide ? ' is-wide' : ''}`} data-shot={shot.id}>
-      {body}
       <figcaption>{shot.caption}</figcaption>
+    </figure>
+  )
+}
+
+/** The silent walkthrough. Muted so it may autoplay; controls so it can be stopped. */
+function DemoFigure({ demo }: { demo: Demo }) {
+  return (
+    <figure className="vs-shot vs-demo" data-shot="demo">
+      <video
+        className="vs-shot-img"
+        src={demo.src}
+        poster={demo.poster}
+        width={1280}
+        height={720}
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls
+        preload="metadata"
+        aria-label={demo.label}
+      />
+      <figcaption>{demo.caption}</figcaption>
     </figure>
   )
 }
@@ -126,7 +103,7 @@ export default function Compare({ page }: { page: VsPage }) {
             <p className="vs-verdict-p">{page.verdict}</p>
             <p className="vs-byline">{page.byline}</p>
           </div>
-          <ShotFigure shot={page.hero} wide />
+          <ShotFigure shot={page.hero} hero />
         </section>
 
         {/* ── SIDE BY SIDE ──────────────────────────────────────────────────── */}
@@ -166,6 +143,8 @@ export default function Compare({ page }: { page: VsPage }) {
               {p}
             </p>
           ))}
+          {page.builtAroundShot && <ShotFigure shot={page.builtAroundShot} />}
+          <DemoFigure demo={page.demo} />
         </section>
 
         {/* ── FOUR SITUATIONS ───────────────────────────────────────────────── */}
@@ -189,14 +168,10 @@ export default function Compare({ page }: { page: VsPage }) {
                 <p className="vs-trade">
                   <b>The trade:</b> {s.trade}
                 </p>
+                {s.shot && <ShotFigure shot={s.shot} />}
               </li>
             ))}
           </ol>
-          <div className="vs-shots">
-            {page.situationShots.map((shot) => (
-              <ShotFigure key={shot.id} shot={shot} />
-            ))}
-          </div>
         </section>
 
         {/* ── WHO SHOULD PICK WHICH — the other app first ───────────────────── */}
@@ -217,6 +192,7 @@ export default function Compare({ page }: { page: VsPage }) {
               ))}
             </ul>
           </div>
+          {page.pickNuvoShot && <ShotFigure shot={page.pickNuvoShot} />}
         </section>
 
         {/* ── MOVING OVER ───────────────────────────────────────────────────── */}

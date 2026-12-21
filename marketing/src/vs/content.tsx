@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { APP_URL, PRIVACY_URL } from '../config'
-import { TrackScene, WeekScene } from '../method/Scenes'
 import { appUrlWithCode } from '../referral'
 import { VS, type Faq, type VsSlug } from './seo'
 
@@ -8,23 +7,19 @@ import { VS, type Faq, type VsSlug } from './seo'
    drafts. Change a fact here only after re-checking it at the source the page
    cites — these pages name another company's prices. */
 
-/** One screenshot slot. With `src` it's the capture; without, a placeholder
- *  frame in its place. `scene` borrows one of the site's product scenes where
- *  it shows the same act. To drop a capture in, set `src` (and its size) —
- *  `alt` is already written for it. */
+/** One capture from `public/vs/`. Every capture is 1600×1000; the size is
+ *  written so the page reserves the space before the image arrives. */
 export type Shot = {
   id: string
+  src: string
   alt: string
   caption: string
-  src?: string
-  width?: number
-  height?: number
-  /** Placeholder panes, left to right: whose UI, and what it shows. */
-  panes?: readonly (readonly ['them' | 'nuvo', string])[]
-  scene?: ReactNode
 }
 
-export type Situation = { title: string; them: ReactNode; nuvo: ReactNode; trade: ReactNode }
+/** A silent, captioned 30-second walkthrough from `public/vs/`, 1280×720. */
+export type Demo = { src: string; poster: string; label: string; caption: string }
+
+export type Situation = { title: string; them: ReactNode; nuvo: ReactNode; trade: ReactNode; shot?: Shot }
 
 export type VsPage = {
   slug: VsSlug
@@ -36,10 +31,12 @@ export type VsPage = {
   rows: readonly (readonly [string, ReactNode, ReactNode])[]
   sources: string
   builtAround: readonly ReactNode[]
+  builtAroundShot?: Shot
+  demo: Demo
   situations: readonly Situation[]
-  situationShots: readonly Shot[]
   pickThem: readonly ReactNode[]
   pickNuvo: readonly string[]
+  pickNuvoShot?: Shot
   moving: { intro: ReactNode; steps: readonly ReactNode[]; outro: string; shot?: Shot }
   faq: readonly Faq[]
   close: { big: readonly [string, string]; sub: string; note?: string }
@@ -68,6 +65,26 @@ const NUVO_PRICE = (
   </>
 )
 
+const PACE_POSTER = '/vs/nuvo-initiatives-pace.webp'
+
+const SHOT = {
+  pace: {
+    src: PACE_POSTER,
+    alt: 'Nuvo’s initiative page for Launch v2: 62% complete, 1 of 3 projects behind, each project’s pace, and where this week’s tasks landed on the calendar.',
+    caption: 'An initiative in Nuvo: the outcome, its date, and each project’s pace, down to where this week’s tasks landed.',
+  },
+  sunday: {
+    src: '/vs/nuvo-sunday-flow.webp',
+    alt: 'Nuvo’s Sunday planning flow placing project work into open hours around meetings, with a Commitment of 74% that fits.',
+    caption: 'Sunday: project work drafted into the hours your meetings leave open, one block at a time, with the Commitment beside it. 74%: it fits.',
+  },
+  friday: {
+    src: '/vs/nuvo-friday-review.webp',
+    alt: 'Nuvo’s Friday review: 45 hours across five domains, and which projects moved, shipped or got back on pace.',
+    caption: 'Friday reads the week back from evidence: where the hours went by domain, and what actually moved.',
+  },
+} as const
+
 const NUVO_RHYTHM =
   'Sunday: commit the week, with a check of whether it fits. Morning brief. Evening close. Friday review from evidence.'
 const NUVO_ABOVE =
@@ -88,15 +105,7 @@ export const AKIFLOW: VsPage = {
     </>
   ),
   byline: 'Written by the team behind Nuvo. We’ll say plainly where Akiflow is the better choice.',
-  hero: {
-    id: 'akiflow-hero',
-    alt: 'Akiflow’s command bar beside Nuvo’s initiatives with project pace.',
-    caption: 'Left, Akiflow’s command bar. Right, Nuvo’s initiatives, each project showing its pace.',
-    panes: [
-      ['them', 'Akiflow · Command bar'],
-      ['nuvo', 'Nuvo · Initiatives'],
-    ],
-  },
+  hero: { id: 'akiflow-hero', ...SHOT.pace },
   rows: [
     [
       'Centre of gravity',
@@ -170,6 +179,19 @@ export const AKIFLOW: VsPage = {
     </>,
     'Capture isn’t the dividing line. Nuvo’s capture is fast too: ⌥Space from anywhere on the Mac, typed the way you’d text it. The dividing line is what happens after capture. Akiflow is optimised for gathering and scheduling work from everywhere. Nuvo is optimised for making sure the work that serves your biggest commitments gets time.',
   ],
+  builtAroundShot: {
+    id: 'akiflow-capture',
+    src: '/vs/nuvo-quick-capture.webp',
+    alt: 'Nuvo’s ⌥Space capture reading “Draft investor update fri 9am 45m #work !high” into a day, time, length, domain and priority, previewed as a block on Friday.',
+    caption: '⌥Space from anywhere on the Mac. Typed the way you’d text it, read into a day, a time, a length, a domain and a priority.',
+  },
+  demo: {
+    src: '/vs/nuvo-vs-akiflow-demo.mp4',
+    poster: PACE_POSTER,
+    label:
+      'A 30-second silent walkthrough of Nuvo: capturing a task with ⌥Space, the block landing inside its project on the calendar, initiatives showing each project’s pace, and the Friday review.',
+    caption: 'Thirty seconds, silent: from capture to the calendar, to each project’s pace, to Friday’s review.',
+  },
   situations: [
     {
       title: 'Your tasks arrive from Slack, email, Linear and meeting notes',
@@ -189,33 +211,26 @@ export const AKIFLOW: VsPage = {
       nuvo: 'The Sunday flow pulls work from your projects, already sized, and drafts it into open hours around your meetings. It shows a Commitment figure: what you’ve taken on against the hours you really have, at the pace you’ve proven. Over a hundred percent, it lets you carry it, but it won’t pretend.',
       trade:
         'If you already judge capacity well on your own, Akiflow’s speed is a gift. If you regularly find out on Wednesday that the week was impossible, Nuvo’s Sunday check is built for that.',
+      shot: { id: 'akiflow-sunday', ...SHOT.sunday },
     },
     {
       title: 'A big project is quietly slipping',
       them: 'Projects and labels organise tasks, and you can see what’s scheduled.',
       nuvo: 'Each project carries a pace (“on pace”, “1 wk behind”), so a slipping project shows up weeks before its deadline, and the next block knows which project it moves.',
       trade: 'Akiflow organises work well. Nuvo adds a measure of whether the work is keeping up.',
+      shot: { id: 'akiflow-friday', ...SHOT.friday },
     },
     {
       title: 'A meeting runs long and two blocks lose their time',
       them: 'You reschedule from the command bar or by dragging, quickly.',
       nuvo: 'It offers, on the task itself, the next time that fits, with a second option. Nothing moves until you tap it, and every change can be undone. What didn’t happen rolls forward with its project attached.',
       trade: 'Both get the work moved. Nuvo adds the suggestion and keeps the link to the project.',
-    },
-  ],
-  situationShots: [
-    {
-      id: 'akiflow-displaced',
-      alt: 'Nuvo offering the next time that fits for a task displaced by a long meeting.',
-      caption: 'A meeting ran long. Nuvo offers the next time that fits, on the task itself: Schedule, or Not now.',
-      panes: [['nuvo', 'Nuvo · A displaced task']],
-    },
-    {
-      id: 'akiflow-sunday',
-      alt: 'Nuvo’s Sunday planning flow showing the week’s commitment against available hours.',
-      caption:
-        'The week’s Commitment: what your projects need at their pace, against the hours you really have open. Over 100% is a week that doesn’t fit.',
-      scene: <TrackScene />,
+      shot: {
+        id: 'akiflow-displaced',
+        src: '/vs/nuvo-displaced-offer.webp',
+        alt: 'Board prep ran 30 minutes over in Nuvo, and Nuvo offers to move the displaced Onboarding block to Thursday 2–3:30pm, with Schedule and Not now.',
+        caption: 'A meeting ran long. Nuvo offers the next time that fits, on the task itself: Schedule, or Not now. Nothing moves until you tap it.',
+      },
     },
   ],
   pickThem: [
@@ -249,6 +264,12 @@ export const AKIFLOW: VsPage = {
     'You want a planning partner that proposes and waits, and never moves your calendar without you.',
     'You want one price with everything included, and a 14-day trial with no card.',
   ],
+  pickNuvoShot: {
+    id: 'akiflow-memory',
+    src: '/vs/nuvo-memory-page.webp',
+    alt: 'Nuvo’s Memory page listing patterns it noticed from the calendar, such as training Monday, Wednesday and Friday at 6am, each with Keep and Not true.',
+    caption: 'Memory: what Nuvo has noticed about how your weeks really run. Nothing changes your plan until you keep it.',
+  },
   moving: {
     intro: (
       <>
@@ -275,9 +296,9 @@ export const AKIFLOW: VsPage = {
       'Keep Akiflow running alongside during the trial if you rely on its integrations. You’ll know within a week or two whether the long view changes what gets finished.',
     shot: {
       id: 'akiflow-first-run',
-      alt: 'Choosing domains on first run in Nuvo.',
-      caption: 'First run: name the parts of your life you’re responsible for. Nothing is seeded for you.',
-      panes: [['nuvo', 'Nuvo · First run']],
+      src: '/vs/nuvo-domain-picker.webp',
+      alt: 'Nuvo’s first run asking “Which parts of your life should a week make room for?”, with Work, Craft, Health and Family chosen and Money left open.',
+      caption: 'First run: name the parts of your life you’re responsible for. Every project and block wears its domain’s colour.',
     },
   },
   faq: VS.akiflow.faq,
@@ -300,15 +321,7 @@ export const SUNSAMA: VsPage = {
   ),
   byline:
     'Written by the team behind Nuvo. Sunsama’s comparison essays are a model of fairness, and we’ve tried to match that standard here.',
-  hero: {
-    id: 'sunsama-hero',
-    alt: 'Sunsama’s daily plan beside Nuvo’s initiatives and project pace.',
-    caption: 'Left, Sunsama’s daily plan. Right, Nuvo’s initiatives, each project showing its pace.',
-    panes: [
-      ['them', 'Sunsama · Daily plan'],
-      ['nuvo', 'Nuvo · Initiatives'],
-    ],
-  },
+  hero: { id: 'sunsama-hero', ...SHOT.pace },
   rows: [
     [
       'Centre of gravity',
@@ -382,6 +395,13 @@ export const SUNSAMA: VsPage = {
     'Nuvo is built around intention at the scale of a quarter, carried down to the hour. An initiative names an outcome and its date. Projects break it into things that finish, and each carries a pace. On Sunday, Nuvo pulls work from those projects, drafts it into open hours around the meetings you can’t move, and shows a Commitment figure: what you’ve taken on against the hours you really have, at the pace you’ve proven.',
     'Both tools reject the idea that a calendar should be filled automatically. Both propose, and let you decide. The difference is the question each one puts in front of you. Sunsama asks: what can today realistically hold, and when will it end? Nuvo asks: is this week moving the things you said mattered most?',
   ],
+  demo: {
+    src: '/vs/nuvo-vs-sunsama-demo.mp4',
+    poster: PACE_POSTER,
+    label:
+      'A 30-second silent walkthrough of Nuvo: initiatives showing which projects are on pace, the Sunday flow committing the week one block at a time, a Tuesday block showing the project it moves, and the Friday review.',
+    caption: 'Thirty seconds, silent: from each project’s pace, to Sunday’s commitment, to the block that moves it, to Friday’s review.',
+  },
   situations: [
     {
       title: 'Your days are full, but the big project hasn’t moved in weeks',
@@ -389,38 +409,37 @@ export const SUNSAMA: VsPage = {
       nuvo: 'Each project shows its pace, so one that’s slipping is visible weeks before its deadline, and the next block on your calendar knows which project it moves and how far behind it is.',
       trade:
         'If your main problem is an overloaded day, Sunsama’s daily focus helps. If your main problem is that important work keeps losing to urgent work, Nuvo’s link from project to hour is built for that.',
+      shot: {
+        id: 'sunsama-block',
+        src: '/vs/nuvo-block-project.webp',
+        alt: 'A Tuesday block in Nuvo’s week, Onboarding rewrite step 2, opened to show the project it moves: 1 week behind, 6 hours left, 3 of 6 tasks done.',
+        caption: 'Every block knows what it moves. Tuesday’s 10am names its project, how far behind it is, and what this block is worth.',
+      },
     },
     {
       title: 'You want the workday to end',
       them: 'The shutdown is a first-class ritual. At your shutdown time, a reminder asks you to wrap up. You review the day, roll over what’s unfinished, and can share highlights with your team.',
       nuvo: 'The evening close leads with what moved, and leftovers go back to the week rather than piling onto tomorrow by default. It’s a close, but the product isn’t built around protecting a boundary between work and home.',
       trade: 'If ending the day well is the habit you most need help with, Sunsama is the better fit.',
+      shot: {
+        id: 'sunsama-evening',
+        src: '/vs/nuvo-evening-close.webp',
+        alt: 'Nuvo’s evening close reading “Two of three landed.”, with two finished Pricing page tasks and an unstarted Chapter 4 draft offered a time tomorrow or a return to its project.',
+        caption: 'The evening close leads with what landed. What didn’t rolls forward with its project attached: keep it for tomorrow, or send it back.',
+      },
     },
     {
       title: 'Sunday: committing a whole week',
       them: 'Weekly planning and review rituals set up the week, and weekly objectives give it direction.',
       nuvo: 'The Sunday flow is the gate: nothing reaches a day without passing through a week you agreed to. It drafts the week’s project work into open hours, walks you through it one block at a time, and tells you if it doesn’t fit.',
       trade: 'Sunsama centres the day within the week. Nuvo centres the week as the commitment, and the day follows from it.',
+      shot: { id: 'sunsama-sunday', ...SHOT.sunday },
     },
     {
       title: 'Your work arrives from Slack, email and project tools',
       them: 'Those tools feed your plan, still linked to where the work lives, and its planning assistant can suggest a shortlist based on what you say matters today.',
       nuvo: 'You capture tasks yourself, by typing or dictating, and route them to a project. There’s no inbox from Slack, email or issue trackers.',
       trade: 'If your work is assigned to you across many systems, Sunsama’s integrations remove friction Nuvo doesn’t.',
-    },
-  ],
-  situationShots: [
-    {
-      id: 'sunsama-sunday',
-      alt: 'Nuvo’s Sunday planning flow placing project work into open hours.',
-      caption: 'Sunday: project work drafted into the hours your meetings leave open, before you keep any of it.',
-      scene: <WeekScene />,
-    },
-    {
-      id: 'sunsama-friday',
-      alt: 'Nuvo’s Friday review showing where the week went and what moved.',
-      caption: 'Friday reads the week back from evidence: the Commitment you carried, each project’s pace, and what moved.',
-      scene: <TrackScene />,
     },
   ],
   pickThem: [
@@ -454,6 +473,7 @@ export const SUNSAMA: VsPage = {
     'You want a planning partner that proposes and waits, shows its evidence, and never nags you about what didn’t happen.',
     'You plan on a Mac, iPhone, iPad, Apple Watch or the web, with Google or Apple calendars.',
   ],
+  pickNuvoShot: { id: 'sunsama-friday', ...SHOT.friday },
   moving: {
     intro: (
       <>
