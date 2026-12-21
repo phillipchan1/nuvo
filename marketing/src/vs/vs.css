@@ -1,0 +1,503 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   /vs/* — comparison pages.
+
+   Rides on home.css (nav, kicker, close, footer) and method.css (the product
+   scenes it borrows), so it reads as the same site. What's here: a reading
+   column, the side-by-side table (stacked rows under 768px), the situations,
+   the two "who should pick" lists, and the screenshot slots. Tokens only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.vs {
+  --read: 44rem;
+  --vs-max: 1120px;
+}
+
+.vs main a:not(.btn-primary):not(.btn-ghost):not(.app-store-badge) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.vs b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.vs code {
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: var(--r-chip);
+  background: var(--sunk);
+  color: var(--text);
+}
+
+/* ── hero ─────────────────────────────────────────────────────────────────── */
+.vs-hero {
+  max-width: var(--vs-max);
+  margin: 0 auto;
+  padding: clamp(110px, 16vh, 168px) var(--pad) 0;
+}
+.vs-h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-weight: 580;
+  font-size: clamp(3rem, 10vw, 7.5rem);
+  line-height: 0.92;
+  letter-spacing: var(--display-tight);
+  text-wrap: balance;
+}
+.vs-h1 em {
+  font-style: italic;
+  font-weight: 440;
+  color: var(--accent);
+}
+.vs-verdict {
+  margin-top: clamp(32px, 5vw, 56px);
+  max-width: var(--read);
+}
+.vs-verdict-p {
+  margin: 14px 0 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 420;
+  font-size: clamp(1.2rem, 1.9vw, 1.45rem);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.vs-byline {
+  margin: 18px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--line-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ── sections ─────────────────────────────────────────────────────────────── */
+.vs-sec {
+  max-width: var(--vs-max);
+  margin: 0 auto;
+  padding: clamp(72px, 11vh, 128px) var(--pad) 0;
+  scroll-margin-top: 72px;
+}
+.vs-h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-weight: 560;
+  font-size: clamp(1.9rem, 3.8vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.vs-prose > .body,
+.vs-prose.body {
+  max-width: var(--read);
+}
+.vs-sec > .vs-prose.body {
+  margin-top: 28px;
+}
+
+/* ── the table ────────────────────────────────────────────────────────────── */
+.vs-table {
+  width: 100%;
+  table-layout: fixed;
+  margin-top: 32px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-align: left;
+}
+.vs-table thead th {
+  padding: 0 20px 12px 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--text);
+  border-bottom: 1px solid var(--line-strong);
+}
+.vs-table thead th.is-nuvo {
+  color: var(--accent);
+}
+.vs-table thead td {
+  width: 11.5rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.vs-table tbody th,
+.vs-table tbody td {
+  padding: 16px 20px 16px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.vs-table tbody th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 19px;
+}
+.vs-table tbody td {
+  color: var(--ink-2);
+}
+.vs-sources {
+  margin: 18px 0 0;
+  max-width: var(--read);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+/* A three-column table can't be read at 375px; each row becomes a card that
+   names both sides. Still a <table> underneath, for crawlers and readers. */
+@media (max-width: 767px) {
+  .vs-table,
+  .vs-table tbody,
+  .vs-table tr,
+  .vs-table th,
+  .vs-table td {
+    display: block;
+    width: auto;
+  }
+  .vs-table thead {
+    display: none;
+  }
+  .vs-table tbody tr {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .vs-table tbody th,
+  .vs-table tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .vs-table tbody td {
+    margin-top: 10px;
+  }
+  .vs-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text);
+  }
+  .vs-table tbody td:last-child::before {
+    color: var(--accent);
+  }
+}
+
+/* ── situations ───────────────────────────────────────────────────────────── */
+.vs-sits {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.vs-sit {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 28px 0 30px;
+  border-top: 1px solid var(--line);
+}
+.vs-sit > :not(.vs-sit-n) {
+  grid-column: 2;
+}
+.vs-sit-n {
+  grid-row: 1;
+  padding-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.vs-sit-t {
+  grid-row: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 540;
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.vs-sit-cols {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.vs-sit-cols p:last-child {
+  margin: 6px 0 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+@media (min-width: 768px) {
+  .vs-sit-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+}
+.vs-trade {
+  margin: 20px 0 0;
+  max-width: var(--read);
+  padding-left: 16px;
+  border-left: 2px solid var(--accent);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+@media (max-width: 479px) {
+  .vs-sit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-sit > :not(.vs-sit-n),
+  .vs-sit-n {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .vs-sit-n {
+    padding: 0 0 6px;
+  }
+}
+
+/* ── who should pick which ────────────────────────────────────────────────── */
+.vs-who {
+  display: grid;
+  gap: 56px;
+}
+@media (min-width: 900px) {
+  .vs-who {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 64px;
+  }
+}
+.vs-who .vs-h2 {
+  font-size: clamp(1.7rem, 2.8vw, 2.4rem);
+}
+.vs-list {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+}
+.vs-list li {
+  position: relative;
+  padding: 14px 0 14px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.vs-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 23px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+}
+.vs-who-col.is-nuvo .vs-list li::before {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ── moving over ──────────────────────────────────────────────────────────── */
+.vs-steps {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  max-width: var(--read);
+}
+.vs-steps li {
+  display: flex;
+  gap: 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.vs-steps li > .mono {
+  flex: none;
+  padding-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.vs-steps p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ── FAQ — open, not folded: every answer is on the page it's claimed for ── */
+.vs-faq {
+  margin: 28px 0 0;
+  max-width: var(--read);
+}
+.vs-faq > div {
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--line);
+}
+.vs-faq dt {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.vs-faq dd {
+  margin: 8px 0 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* ── close ────────────────────────────────────────────────────────────────── */
+.vs-cl {
+  margin-top: clamp(40px, 8vh, 96px);
+}
+.vs-cl .cl-big {
+  font-size: clamp(3rem, 10vw, 8.5rem);
+}
+
+/* ── screenshot slots ─────────────────────────────────────────────────────── */
+.vs-shots {
+  display: grid;
+  gap: 40px;
+  margin-top: 40px;
+}
+@media (min-width: 1000px) {
+  .vs-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.vs-shot {
+  margin: 48px 0 0;
+  min-width: 0;
+}
+.vs-shots .vs-shot {
+  margin-top: 0;
+}
+.vs-shot.is-wide {
+  margin-top: clamp(48px, 7vw, 80px);
+}
+#moving .vs-shot {
+  max-width: 760px;
+}
+.vs-shot figcaption {
+  margin-top: 14px;
+  max-width: var(--read);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.vs-shot-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-dialog);
+  box-shadow: var(--sh-pop);
+}
+
+.vs-shot-frame {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--r-dialog);
+  background: var(--line);
+  box-shadow: var(--sh-pop);
+}
+@media (min-width: 900px) {
+  .vs-shot.is-wide .vs-shot-frame {
+    aspect-ratio: 2 / 1;
+  }
+}
+@media (max-width: 599px) {
+  .vs-shot-frame {
+    aspect-ratio: 4 / 3;
+  }
+}
+.vs-pane {
+  position: relative;
+  min-width: 0;
+  padding: clamp(14px, 2.2vw, 24px);
+  background: var(--raised);
+}
+.vs-pane.is-them {
+  background: var(--panel);
+}
+.vs-pane-label {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: var(--r-chip);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.vs-pane.is-nuvo .vs-pane-label {
+  color: var(--accent);
+}
+.vs-shot-pending {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--faint);
+}
+
+/* The ghosts suggest the kind of screen that lands here — a list, or a grid of
+   time — without pretending to be one. */
+.vs-ghost-list {
+  display: grid;
+  gap: clamp(8px, 1.4vw, 14px);
+  margin-top: clamp(16px, 3vw, 30px);
+}
+.vs-ghost-list span {
+  display: block;
+  width: var(--w);
+  height: clamp(10px, 1.3vw, 14px);
+  border-radius: var(--r-chip);
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.vs-ghost-grid {
+  position: absolute;
+  inset: clamp(44px, 6vw, 64px) clamp(14px, 2.2vw, 24px) clamp(30px, 4vw, 40px);
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(12.5% - 1px), var(--line) calc(12.5% - 1px), var(--line) 12.5%),
+    repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), var(--line) calc(25% - 1px), var(--line) 25%);
+}
+.vs-ghost-grid span {
+  position: absolute;
+  top: var(--t);
+  left: calc(var(--c) * 25% + 3px);
+  width: calc(25% - 7px);
+  height: var(--h);
+  border-radius: var(--r-chip);
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-ring);
+}
+
+.vs-shot-scene .mth-card {
+  box-shadow: var(--sh-pop);
+}

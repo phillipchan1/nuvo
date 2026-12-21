@@ -6,6 +6,8 @@
  *  any crawler that doesn't run JS — would see a privacy policy that isn't
  *  there. Every legal route must ship as real HTML. */
 
+import { VS, vsJsonLd } from './vs/seo'
+
 export const HOME_TITLE = 'Nuvo — Ambition, down to the hour'
 export const HOME_DESC =
   'Task management for ambitious people. Initiatives, projects, and every task beneath them — each with a time on your calendar — plus a planning partner that commits the week with you and keeps every day on course.'
@@ -60,6 +62,8 @@ export const ROUTES: Record<string, RouteHead> = {
     desc: 'Your personal Nuvo code. Friends get 50% off their first month; you get a free month when they pay. Nothing to apply for.',
     canonical: 'https://nuvo.day/share',
   },
+  '/vs/akiflow': { ...VS.akiflow, jsonLd: vsJsonLd('akiflow') },
+  '/vs/sunsama': { ...VS.sunsama, jsonLd: vsJsonLd('sunsama') },
 }
 
 // /help is the address people guess; serve the same page, canonical to /support.
@@ -74,6 +78,8 @@ ROUTES['/help'] = { ...ROUTES['/support'] }
 export const PRERENDER_PATHS = [
   '/',
   '/method',
+  '/vs/akiflow',
+  '/vs/sunsama',
   '/privacy',
   '/terms',
   '/support',

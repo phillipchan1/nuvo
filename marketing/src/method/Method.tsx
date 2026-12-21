@@ -295,6 +295,8 @@ export default function Method() {
         </span>
         <div>
           <a href="/">Home</a>
+          <a href="/vs/akiflow">Nuvo vs. Akiflow</a>
+          <a href="/vs/sunsama">Nuvo vs. Sunsama</a>
           <a href="/share">Share</a>
           <a href="/support">Support</a>
           <a href="/privacy">Privacy</a>
