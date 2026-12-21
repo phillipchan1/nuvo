@@ -66,9 +66,40 @@ for (const path of PRERENDER_PATHS) {
     `<meta property="og:url" content="${attr(head.canonical)}" />`,
     'og:url',
   )
+  const og = head.og ?? { title: head.title, desc: head.desc }
+  html = swap(html, /<meta\s+property="og:title"[\s\S]*?\/>/, `<meta property="og:title" content="${attr(og.title)}" />`, 'og:title')
+  html = swap(
+    html,
+    /<meta\s+property="og:description"[\s\S]*?\/>/,
+    `<meta property="og:description" content="${attr(og.desc)}" />`,
+    'og:description',
+  )
+  html = swap(html, /<meta\s+name="twitter:title"[\s\S]*?\/>/, `<meta name="twitter:title" content="${attr(og.title)}" />`, 'twitter:title')
+  html = swap(
+    html,
+    /<meta\s+name="twitter:description"[\s\S]*?\/>/,
+    `<meta name="twitter:description" content="${attr(og.desc)}" />`,
+    'twitter:description',
+  )
+
+  if (head.jsonLd) {
+    // `<` escaped so no string in the data can close the script element early.
+    const json = JSON.stringify(head.jsonLd).replace(/</g, '\\u003c')
+    html = html.replace('</head>', `  <script type="application/ld+json">${json}</script>\n  </head>`)
+  }
 
   const out = resolve(dist, `.${path}/index.html`)
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, html, 'utf8')
   console.log(`prerendered ${path} → dist${path}/index.html`)
 }
+
+// The sitemap lists exactly what ships as real HTML, by canonical — so it can't
+// name a page that would serve the empty shell, or one under a second address.
+const urls = PRERENDER_PATHS.map((p) => `  <url><loc>${attr(ROUTES[p].canonical)}</loc></url>`).join('\n')
+await writeFile(
+  resolve(dist, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+  'utf8',
+)
+console.log('wrote dist/sitemap.xml')

@@ -5,6 +5,7 @@ import Privacy from './pages/Privacy'
 import Share from './pages/Share'
 import Support from './pages/Support'
 import Terms from './pages/Terms'
+import { VsAkiflow, VsSunsama } from './vs/pages'
 import { HOME_CANONICAL, HOME_DESC, HOME_TITLE, ROUTES } from './routes'
 import { captureMarketingReferralCode } from './referral'
 
@@ -66,6 +67,8 @@ export default function App() {
   }, [path])
 
   if (path === '/method') return <Method />
+  if (path === '/vs/akiflow') return <VsAkiflow />
+  if (path === '/vs/sunsama') return <VsSunsama />
   if (path === '/privacy') return <Privacy />
   if (path === '/terms') return <Terms />
   if (path === '/share') return <Share />

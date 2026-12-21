@@ -487,6 +487,8 @@ export default function Home() {
         </span>
         <div>
           <a href="/method">The method</a>
+          <a href="/vs/akiflow">Nuvo vs. Akiflow</a>
+          <a href="/vs/sunsama">Nuvo vs. Sunsama</a>
           <a href="/share">Share</a>
           <a href="/support">Support</a>
           <a href="/privacy">Privacy</a>
