@@ -22,29 +22,14 @@ import {
   type Forecast,
 } from "../../supabase/functions/_shared/planningRules.ts";
 import { useTaskMutations } from "./useTasks";
-import { fetchStanding, standingKey, standingPoolKey } from "./standingRelease";
+import { fetchStanding, standingKey } from "./standingRelease";
 export { releaseQueue, returnSittingToQueue, standingKey, standingPoolKey } from "./standingRelease";
 import { useSlots } from "./useSlots";
 import { REC_COLS } from "./useRecurrence";
 import { useVertical } from "./useVertical";
-import { taskDomainId } from "../lib/vertical";
 import { todayISO } from "../lib/dates";
+import { byManualOrder } from "../lib/taskOrder";
 
-const TASK_COLS = "*, task_labels(label_id)";
-
-async function fetchPool(): Promise<Task[]> {
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(TASK_COLS)
-    .in("status", ["inbox", "backlog"])
-    .is("do_date", null)
-    .is("standing_id", null)
-    .is("parent_task_id", null)
-    .order("sort_order")
-    .order("created_at");
-  if (error) throw error;
-  return data as Task[];
-}
 
 /** Lower `standing_order` first; ties by creation. */
 export function byQueueOrder(a: Task, b: Task): number {
@@ -80,7 +65,6 @@ export interface StandingQueue {
   waitingCount: number;
   waitingMinutes: number;
   /** The domain's unqueued work: Inbox captures and project tasks. */
-  pool: { inbox: Task[]; projects: Task[] };
 }
 
 /** How far ahead the page draws sittings (occurrences are stamped 35 days out). */
@@ -126,9 +110,6 @@ export function useStandingQueue(seriesId: string | null): StandingQueue {
     enabled: Boolean(seriesId),
     queryFn: () => fetchStanding(seriesId!),
   });
-  const poolQ = useQuery({ queryKey: standingPoolKey, enabled: Boolean(seriesId), queryFn: fetchPool });
-  const { data: vertical } = useVertical();
-
   return useMemo<StandingQueue>(() => {
     const rows = homed.data ?? [];
     const occurrences = (slots ?? [])
@@ -141,7 +122,7 @@ export function useStandingQueue(seriesId: string | null): StandingQueue {
     const laterSlots = occurrences.filter((s) => s.do_date >= weekEnd);
 
     const thisWeek: Sitting[] = weekSlots.map((slot) => {
-      const tasks = rows.filter((t) => t.slot_id === slot.id).sort(byQueueOrder);
+      const tasks = byManualOrder(rows.filter((t) => t.slot_id === slot.id));
       return { slot, tasks, used: tasks.reduce((n, t) => n + minutesOf(t), 0), committed: true };
     });
     const committedIds = new Set(thisWeek.flatMap((s) => s.tasks.map((t) => t.id)));
@@ -161,15 +142,6 @@ export function useStandingQueue(seriesId: string | null): StandingQueue {
     }));
     const beyond = f.later.map((id) => byId.get(id)!).filter(Boolean);
 
-    const domainId = series?.domain_id ?? (series?.project_id ? vertical.projects.find((p) => p.id === series.project_id)?.domainId ?? null : null);
-    // A slot with no domain or project still has a queue (any repeating slot
-    // does): its pool is the whole Inbox, and it has no projects to draw from.
-    const free = !series?.project_id && domainId == null;
-    const mine = (poolQ.data ?? []).filter((t) => {
-      if (series?.project_id) return t.project_id === series.project_id;
-      if (free) return t.status === "inbox";
-      return taskDomainId(vertical, t) === domainId;
-    });
     return {
       series,
       loading: homed.isLoading,
@@ -179,12 +151,8 @@ export function useStandingQueue(seriesId: string | null): StandingQueue {
       beyond,
       waitingCount: queue.length,
       waitingMinutes: queue.reduce((n, t) => n + minutesOf(t), 0),
-      pool: {
-        inbox: mine.filter((t) => t.status === "inbox"),
-        projects: mine.filter((t) => t.status === "backlog"),
-      },
     };
-  }, [homed.data, homed.isLoading, slots, seriesId, today, series, poolQ.data, vertical]);
+  }, [homed.data, homed.isLoading, slots, seriesId, today, series]);
 }
 
 /** The queue's acts. Each writes ONE kernel patch through the task outbox. */
@@ -220,6 +188,26 @@ export function useStandingActs(seriesId: string | null) {
       uncommit: (t: Task) => patchTask(t.id, uncommitPatch(queueFront(orders())), { label: `Back in the queue — ${t.title}` }),
       /** Out of the slot entirely: to its project, or the Inbox. */
       dequeue: (t: Task) => patchTask(t.id, dequeuePatch(t), { label: `Taken out — ${t.title}` }),
+      /** Put a task at `order` in the queue — from a sitting (it uncommits), from
+       *  elsewhere in the queue, or from outside it. Writes only this row. */
+      place: (t: Task, order: number) => {
+        if (!seriesId) return;
+        if (t.standing_id === seriesId && t.do_date) patchTask(t.id, uncommitPatch(order), { label: `Back in the queue — ${t.title}` });
+        else if (t.standing_id === seriesId) patchTask(t.id, { standing_order: order }, { undo: false });
+        else patchTask(t.id, queueTaskPatch(seriesId, order), { label: `Queued — ${t.title}` });
+      },
+      /** The order that puts a task just before `beforeId` in the queue (or at
+       *  the back with none). The moving task's own place doesn't count. */
+      orderBefore: (beforeId: string | null, movingId: string): number => {
+        const rows = (qc.getQueryData<Task[]>(standingKey(seriesId)) ?? [])
+          .filter((r) => !r.do_date && r.id !== movingId)
+          .sort(byQueueOrder);
+        const at = beforeId ? rows.findIndex((r) => r.id === beforeId) : -1;
+        if (at < 0) return queueBack(rows.map((r) => r.standing_order));
+        const b = rows[at].standing_order ?? 0;
+        const a = rows[at - 1]?.standing_order;
+        return a == null ? b - 1 : (a + b) / 2;
+      },
       /** Move one queued task earlier (−1) or later (+1). Writes only it. */
       nudge: (t: Task, by: -1 | 1) => {
         const rows = (qc.getQueryData<Task[]>(standingKey(seriesId)) ?? []).filter((r) => !r.do_date).sort(byQueueOrder);

@@ -224,3 +224,22 @@ describe("'today at N'", () => {
     expect(localDay(parseCapture("today at 9", late).startTime!)).toBe("2026-11-16");
   });
 });
+
+describe("a repeating slot's page (D-263)", () => {
+  const sitting = { id: "occ1", do_date: "2026-11-17", project_id: null, domain_id: null };
+  const standing = { id: "series1", order: 4 };
+  it("a line typed in the queue waits there, undated, at the back", () => {
+    const t = task(parseCapture("draft the memo", REF), "draft the memo", { standing });
+    expect(t).toMatchObject({ standing_id: "series1", standing_order: 4, do_date: null, slot_id: null, status: "backlog" });
+  });
+  it("a line typed in a sitting is committed there and homed in the series", () => {
+    const t = task(parseCapture("draft the memo", REF), "draft the memo", { slot: sitting, standing });
+    expect(t).toMatchObject({ standing_id: "series1", slot_id: "occ1", do_date: "2026-11-17" });
+    expect(t).not.toHaveProperty("standing_order");
+  });
+  it("a typed day still wins — it leaves the sitting and the queue", () => {
+    const t = task(parseCapture("draft the memo friday", REF), "draft the memo friday", { slot: sitting, standing });
+    expect(t.slot_id).toBeNull();
+    expect(t).not.toHaveProperty("standing_id");
+  });
+});

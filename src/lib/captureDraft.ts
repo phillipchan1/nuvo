@@ -162,7 +162,14 @@ export function draftFromCapture(
       initiative_id: home.initiative_id,
       domain_id: home.domain_id,
       sort_order: ctx.sortOrder,
-      ...(ctx.standing && !doDate ? { standing_id: ctx.standing.id, standing_order: ctx.standing.order } : {}),
+      // Typed into the queue: it waits there. Typed into one of the slot's
+      // sittings: it is committed there AND homed in the series, so undone it
+      // comes back to the queue, never the Inbox (joinSittingPatch's rule).
+      ...(ctx.standing && !doDate
+        ? { standing_id: ctx.standing.id, standing_order: ctx.standing.order }
+        : ctx.standing && slot
+          ? { standing_id: ctx.standing.id }
+          : {}),
       // Filed work with no day rests in its home's backlog, not in triage — but
       // a `#domain` tag alone is not a home (D-260): it stays in the Inbox.
       // One rule for both: the kernel's (a standing slot's queue is a home, D-263).

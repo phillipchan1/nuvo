@@ -49,9 +49,8 @@ and putting it in the slot **is** sorting it.
 
 **Every repeating slot has a queue** (amended 2026-12-20, Phil: "I don't think it needs a domain
 to get a queue"). A slot with no domain or project — *Morning Focus* — is still a time you return
-to with a list in hand. The domain or project only narrows what the page's pool offers (the
-domain's Inbox and its projects) and what Sunday pulls in by affinity; with neither, the pool is
-the whole Inbox and nothing is pulled in. `hasQueue` (`lib/standingSlots`) is the test for a
+to with a list in hand. The domain or project only narrows what Sunday pulls in by affinity;
+with neither, nothing is pulled in. `hasQueue` (`lib/standingSlots`) is the test for a
 queue, `isStandingSlot` the test for affinity. A one-off slot has no queue: it has no next
 sitting to wait for.
 
@@ -175,13 +174,20 @@ surface (the `useWeekCrown` lesson, D-110).
   the block, and the open time is shown in `--slot`. Clicking opens the Inspector: mast (the name
   links to the slot's page), this sitting's rows (`TaskRow`, completable), the next sitting's
   first two, and **Open Leadership strategy · 6 waiting** as the full-width primary act.
-- **The slot's page (C).** The **Planner** layout (D-190) with the planner grammar: pool left
-  (`PlannerRail` — *Inbox · Leadership* and *In Leadership projects*), sittings right. This week is
-  solid and marked **Committed**; later sittings are dashed and marked **Queued** (§8). Tap or
-  drag. A full week says "Doesn't fit this week". The rows are `TaskRow`, and the add line is
-  `TaskComposer` with `context = { standing: series }`. No new row, list or add box (D-146).
-- **The phone.** One column: the queue split by sitting, with **↑** to move earlier (a 44px
-  target, no drag) and the add line above the home bar. The block's sheet uses `sheetKit` with
+- **The slot's page (C).** The **Planner** layout (D-190): **the slot's own queue on the left**,
+  sittings right. The general Inbox is *not* on the page (amended 2026-12-20, Phil: "just the
+  inbox for this slot") — work reaches the queue through the doors below, or the page's add line.
+  This week is solid and marked **Committed**; later sittings are dashed and marked **Queued**
+  (§8). **Everything drags** (the shared `useListReorder`, pointer events): reorder the queue
+  (writes only the moved row's `standing_order`); drop a queued task on this week's sitting to
+  commit it; move it between sittings; drop it on the queue to send it back to the front; drop it
+  on a later sitting to put it at the head of what that sitting is forecast to take. **Each of
+  this week's sittings has its own add line** (Phil: "I should be able to add right in the
+  designated slot too"): typed there, a task is committed to that sitting *and* homed in the
+  series, so unfinished it returns to the queue, never the Inbox. The rows are `TaskRow` through
+  `TaskListView`, and every add line is `TaskComposer`. No new row, list or add box (D-146).
+- **The phone.** The same page in one column: the queue first, the sittings below. A long-press
+  reorders the queue; each row's **⋯** carries the moves (commit, earlier, later, take out). The block's sheet uses `sheetKit` with
   the same primary act.
 
 - **Sending work to a queue from anywhere** (built 2026-12-20). A standing slot is a home, so
@@ -238,8 +244,8 @@ The prototype says *Waiting*. The build says **Queued**.
    (`standing_id` is a single column). Moving it between queues is a re-queue.
 3. **Estimates.** The forecast is only as true as the minutes. With most tasks un-estimated,
    should the columns show counts instead of hours? Decide after seeing a real account (P16).
-4. **Sweeping the Inbox.** Still no (standing-slots decision 2). The pool on the slot's page *shows*
-   matching Inbox items. It never queues them itself.
+4. **Sweeping the Inbox.** Still no (standing-slots decision 2). Inbox work is queued by hand, through
+   Move to… or Put in a slot. Nothing queues it automatically.
 
 ## 10 · Build order
 

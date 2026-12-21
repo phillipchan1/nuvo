@@ -47,6 +47,9 @@ export interface TaskListViewProps {
   rowAction?: (t: Task) => ReactNode;
   /** Rows the user orders by hand. False for lists sorted by something else. */
   reorderable?: boolean;
+  /** A list ordered by something other than `sort_order` (a slot's queue)
+   *  writes the new order itself. Without it, `mutations.reorder`. */
+  onReorder?: (next: string[]) => void;
   /** Drag a row out of the list — the slot's rail / calendar drops. */
   dropZones?: {
     at: (x: number, y: number, id: string) => string | null;
@@ -99,6 +102,7 @@ export default function TaskListView({
   accentFor,
   rowAction,
   reorderable = true,
+  onReorder,
   dropZones,
   composerRef,
   composerPlaceholder = "Add a task…",
@@ -157,7 +161,8 @@ export default function TaskListView({
   const rowEl = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-list-row="${CSS.escape(id)}"]`) ?? null;
   const rowRect = (id: string) => rowEl(id)?.getBoundingClientRect() ?? new DOMRect(360, 200, 0, 40);
 
-  const reorderTo = (next: string[]) => (drafting && draft ? draft.reorder(next) : mutations.reorder(tasks, next));
+  const reorderTo = (next: string[]) =>
+    drafting && draft ? draft.reorder(next) : onReorder ? onReorder(next) : mutations.reorder(tasks, next);
   // The click that ends a drag lands on the row it started on; it isn't an open.
   const lastDrag = useRef(0);
   const open = (t: Task) => {
