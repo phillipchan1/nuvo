@@ -40,7 +40,7 @@
   letter-spacing: -0.02em;
   color: var(--ink);
 }
-html.tauri-macos .st-brand { padding-left: var(--titlebar-x, 0px); }
+html.tauri-macos:not([data-lights="hidden"]) .st-brand { padding-left: var(--titlebar-x, 0px); }
 .st-statement { align-self: center; display: grid; gap: 18px; }
 .st-kicker {
   margin: 0;

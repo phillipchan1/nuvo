@@ -119,8 +119,10 @@ describe("joinSittingPatch — work dropped on a standing sitting joins its queu
     expect(joinSittingPatch({ recurrence_id: "s1", domain_id: "d1" }, { standing_id: null })).toEqual({ standing_id: "s1" });
     expect(joinSittingPatch({ recurrence_id: "s1", project_id: "p1" }, {})).toEqual({ standing_id: "s1" });
   });
-  it("leaves a plain repeating slot, a one-off slot and an already-homed task alone", () => {
-    expect(joinSittingPatch({ recurrence_id: "s1" }, {})).toEqual({});
+  it("homes work in any repeating slot, with or without a domain", () => {
+    expect(joinSittingPatch({ recurrence_id: "s1" }, {})).toEqual({ standing_id: "s1" });
+  });
+  it("leaves a one-off slot and an already-homed task alone", () => {
     expect(joinSittingPatch({ recurrence_id: null, domain_id: "d1" }, {})).toEqual({});
     expect(joinSittingPatch({ recurrence_id: "s1", domain_id: "d1" }, { standing_id: "s1" })).toEqual({});
   });

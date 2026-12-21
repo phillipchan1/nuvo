@@ -4,7 +4,8 @@
 // forecast drawn from the queue's order, never stored. One component on both
 // shells: at ≤767px it reflows to one column, sittings first, the pool last.
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { isTypingIn } from "../../lib/a11y";
 import { createPortal } from "react-dom";
 import { FlowFrame } from "../rituals/FlowShell";
 import TaskListView from "../tasks/TaskListView";
@@ -70,6 +71,18 @@ export default function StandingPage({
     />
   );
 
+  // Escape leaves — the ✕ shows Esc as its keycap. A field, a menu or a sheet
+  // that takes Escape first marks it handled.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || isTypingIn(e.target) || e.defaultPrevented) return;
+      if (document.querySelector("[data-nested-surface]")) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   // Portaled: the app panel isolates its stacking (`.app-panel`), and a Flow
   // covers the whole window, sidebar included.
   return createPortal(
@@ -84,10 +97,12 @@ export default function StandingPage({
             <SectionHeader title={`Inbox${domain ? ` · ${domain.name}` : ""}`} count={q.pool.inbox.length || undefined} />
             {q.pool.inbox.length ? poolList(q.pool.inbox) : <EmptyState>Nothing waiting.</EmptyState>}
           </div>
-          <div>
-            <SectionHeader title={domain ? `In ${domain.name} projects` : "In its project"} count={q.pool.projects.length || undefined} />
-            {q.pool.projects.length ? poolList(q.pool.projects) : <EmptyState>All queued.</EmptyState>}
-          </div>
+          {(domain || q.series?.project_id) && (
+            <div>
+              <SectionHeader title={domain ? `In ${domain.name} projects` : "In its project"} count={q.pool.projects.length || undefined} />
+              {q.pool.projects.length ? poolList(q.pool.projects) : <EmptyState>All queued.</EmptyState>}
+            </div>
+          )}
         </aside>
 
         <section className="flex min-w-0 shrink-0 flex-col px-4 py-5 md:flex-1 md:shrink md:overflow-y-auto md:px-8 md:py-6">
@@ -103,23 +118,32 @@ export default function StandingPage({
                   </span>
                 )}
                 {q.series && !q.series.active && <span>· Paused</span>}
-                <span className="mono">
-                  · {q.waitingCount} queued{q.waitingMinutes ? ` · ${fmtDuration(q.waitingMinutes)}` : ""}
-                </span>
+                {q.waitingMinutes > 0 && <span className="mono">· {fmtDuration(q.waitingMinutes)} queued</span>}
               </div>
             </div>
           </header>
 
-          <div className="mb-5 max-w-[560px]">
-            <TaskComposer
-              context={{ standing: { id: seriesId, order: queueBack(q.queue.map((t) => t.standing_order)) } }}
-              contextLabel={{ name, color: hue }}
-              placeholder={`Add to ${name}`}
-              variant="row"
+          {/* The queue — the slot's own list, in order: what waits for this
+              time. Always on the page, empty or not; the sittings below only
+              say where it lands. */}
+          <div className="mb-8 max-w-[640px]">
+            <SectionHeader
+              title="Queue"
+              count={q.waitingCount || undefined}
             />
+            <div className="mb-1">
+              <TaskComposer
+                context={{ standing: { id: seriesId, order: queueBack(q.queue.map((t) => t.standing_order)) } }}
+                contextLabel={{ name, color: hue }}
+                placeholder={`Add to ${name}`}
+                variant="row"
+              />
+            </div>
+            {q.queue.length ? queuedList(q.queue) : <EmptyState>Nothing queued.</EmptyState>}
           </div>
 
-          <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+          <SectionHeader title="Sittings" />
+          <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
             {q.thisWeek.map((s) => (
               <div key={s.slot.id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3" style={{ borderColor: "var(--line-strong)", background: "var(--surface)" }}>
                 <SittingHead slot={s.slot} used={s.used} committed />
@@ -141,20 +165,15 @@ export default function StandingPage({
               </div>
             ))}
             {q.later.map((s) => (
-              <div key={s.slot.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-dashed p-3" style={{ borderColor: "var(--line-strong)" }}>
+              <div key={s.slot.id} className="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed p-3" style={{ borderColor: "var(--line-strong)" }}>
                 <SittingHead slot={s.slot} used={s.used} committed={false} />
-                {queuedList(s.tasks)}
+                <ForecastLine tasks={s.tasks} />
               </div>
             ))}
           </div>
-
           {q.beyond.length > 0 && (
-            <div className="mt-6 max-w-[560px]">
-              <SectionHeader
-                title={`After ${q.later.length ? sittingDate(q.later[q.later.length - 1].slot) : "these"}`}
-                count={q.beyond.length}
-              />
-              {queuedList(q.beyond)}
+            <div className="text-caption mt-3" style={{ color: "var(--muted)" }}>
+              {q.beyond.length} more after {q.later.length ? sittingDate(q.later[q.later.length - 1].slot) : "these"}
             </div>
           )}
 
@@ -165,5 +184,18 @@ export default function StandingPage({
       </div>
     </FlowFrame>,
     document.body,
+  );
+}
+
+/** A later sitting names what the queue's order will put there — words, not
+ *  rows: the rows (and every act on them) live once, in the Queue above. */
+function ForecastLine({ tasks }: { tasks: Task[] }) {
+  if (!tasks.length) return <span className="text-caption" style={{ color: "var(--muted)" }}>Open</span>;
+  const [first, ...rest] = tasks;
+  return (
+    <span className="text-caption truncate" style={{ color: "var(--muted)" }} title={tasks.map((t) => t.title).join("\n")}>
+      {first.title}
+      {rest.length ? ` +${rest.length}` : ""}
+    </span>
   );
 }

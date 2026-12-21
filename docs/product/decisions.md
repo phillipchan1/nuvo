@@ -10305,4 +10305,8 @@ repeating block.
 repeat edit). A **Slots** destination in the sidebar or a sixth phone tab (P10). A **Slots** tab on
 the Schedule (its tabs are views of time). Using a project as the slot's list (a perpetual theme
 never ships).
+*Amended 2026-12-20:* **every repeating slot has a queue**, not only one with a domain or project.
+Affinity narrows the pool and Sunday's pull; it is not what makes a slot a home. A slot without one
+offers the whole Inbox. (The first cut hid the door on *Morning Focus*, a repeating slot with no
+domain, and the user expected one.)
 *Status: shipped 2026-12-20 (`ee8c816f`; schema on production Neon, Worker deployed). Agent twins and the I1 check still to come — [`slot-queue.md`](../slot-queue.md).*

@@ -99,6 +99,11 @@ const RAIL_W = 52;
  *  of order and leave a stale position last. */
 let tauriInvoke: Promise<typeof import("@tauri-apps/api/core").invoke> | null = null;
 function alignLights(x: number, hidden: boolean) {
+  // Said on <html> too, so chrome that reserves room for the lights (a Flow's
+  // bar, a statement page) gives it back while they're hidden — a ✕ sat 82px
+  // in beside nothing whenever the sidebar was railed.
+  if (hidden) document.documentElement.dataset.lights = "hidden";
+  else delete document.documentElement.dataset.lights;
   tauriInvoke ??= import("@tauri-apps/api/core").then((m) => m.invoke);
   void tauriInvoke
     .then((invoke) => invoke("align_traffic_lights", { x, hidden }))

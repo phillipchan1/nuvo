@@ -102,7 +102,9 @@ export function useStandingSeries() {
     queryFn: async (): Promise<Recurrence[]> => {
       const { data, error } = await supabase.from("recurrences").select(REC_COLS).eq("kind", "slot");
       if (error) throw error;
-      return (data as Recurrence[]).filter((r) => r.domain_id || r.project_id);
+      // Every repeating slot has a queue — a domain or project only narrows
+      // which unqueued work it offers (D-263, amended 2026-12-20).
+      return data as Recurrence[];
     },
   });
 }
@@ -160,9 +162,13 @@ export function useStandingQueue(seriesId: string | null): StandingQueue {
     const beyond = f.later.map((id) => byId.get(id)!).filter(Boolean);
 
     const domainId = series?.domain_id ?? (series?.project_id ? vertical.projects.find((p) => p.id === series.project_id)?.domainId ?? null : null);
+    // A slot with no domain or project still has a queue (any repeating slot
+    // does): its pool is the whole Inbox, and it has no projects to draw from.
+    const free = !series?.project_id && domainId == null;
     const mine = (poolQ.data ?? []).filter((t) => {
       if (series?.project_id) return t.project_id === series.project_id;
-      return domainId != null && taskDomainId(vertical, t) === domainId;
+      if (free) return t.status === "inbox";
+      return taskDomainId(vertical, t) === domainId;
     });
     return {
       series,

@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../Icon";
 import { Button, Dot } from "../kit";
 import { useQueuedHead } from "../../hooks/useStandingQueue";
-import { isStandingSlot } from "../../lib/standingSlots";
+import { hasQueue } from "../../lib/standingSlots";
 import { TouchButton } from "./touch";
 import TaskRow from "../TaskRow";
 import type { AttendeeStatus, ExternalEvent, Label, RecurrenceScope, Slot, Task } from "../../lib/types";
@@ -1292,7 +1292,7 @@ function MobileSlotSheet({
           </div>
         </SheetSection>
 
-        {onOpenStanding && isStandingSlot(slot) && slot.recurrence_id && (
+        {onOpenStanding && hasQueue(slot) && slot.recurrence_id && (
           <PhoneStandingDoor
             seriesId={slot.recurrence_id}
             name={slot.title.trim() || "this slot"}

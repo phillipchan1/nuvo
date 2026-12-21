@@ -47,6 +47,14 @@ because you put it there (drag, tap, or the chat on your say-so). It never joins
 domain happens to match. That keeps D-260 true: a `#leadership` capture still lands in the Inbox,
 and putting it in the slot **is** sorting it.
 
+**Every repeating slot has a queue** (amended 2026-12-20, Phil: "I don't think it needs a domain
+to get a queue"). A slot with no domain or project — *Morning Focus* — is still a time you return
+to with a list in hand. The domain or project only narrows what the page's pool offers (the
+domain's Inbox and its projects) and what Sunday pulls in by affinity; with neither, the pool is
+the whole Inbox and nothing is pulled in. `hasQueue` (`lib/standingSlots`) is the test for a
+queue, `isStandingSlot` the test for affinity. A one-off slot has no queue: it has no next
+sitting to wait for.
+
 ---
 
 ## 3 · Data — one column pair, hung on the series
