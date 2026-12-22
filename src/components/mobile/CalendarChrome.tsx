@@ -186,6 +186,8 @@ export interface CalHero {
   /** The day the OS date picker opens on — and the day a capture files to.
    *  Null on Year, where a single date means nothing. */
   date: Date | null;
+  /** The lens it is read through — an open phone gives some of them a facing page. */
+  horizon: CalHorizon;
   /** Travel anywhere. Stable across renders, so a host can hold it in state. */
   onJump: (d: Date) => void;
 }
@@ -205,6 +207,8 @@ export interface CalendarHeaderProps {
   /** True while the visible span already contains today, which only quiets
    *  Today's styling — it does NOT unmount it. */
   onCurrentSpan?: boolean;
+  /** Stands where the ladder does, on a surface that only ever shows one lens. */
+  lead?: ReactNode;
 }
 
 /**
@@ -225,10 +229,11 @@ export function CalendarHeader({
   onToday,
   now,
   onCurrentSpan,
+  lead,
 }: CalendarHeaderProps) {
   return (
     <div className="ph-cal-row" style={{ paddingLeft: CAL_EDGE, paddingRight: CAL_EDGE - 4 }}>
-      <HorizonLadder horizon={horizon} onHorizon={onHorizon} />
+      {lead ?? <HorizonLadder horizon={horizon} onHorizon={onHorizon} />}
       <div className="flex-1" />
       {/* The clock these times are in — a glyph only while you're away from
           home (see TimeZoneChip). It lives in the slack between the two

@@ -20,7 +20,7 @@
 // are standing on — the same column the week row above it occupies.
 
 import type { CrownLineData } from "../../lib/crownLine";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   addDays,
   addMonths,
@@ -78,7 +78,8 @@ export interface CalWindow {
   pastDays: number;
 }
 
-function readMode(): CalHorizon {
+/** The lens the Calendar tab was last left on. */
+export function readMode(): CalHorizon {
   try {
     const v = localStorage.getItem(MODE_KEY);
     if (v === "month" || v === "schedule" || v === "day" || v === "week" || v === "year") return v;
@@ -117,12 +118,12 @@ export function stepCalendarWindow(win: CalWindow, delta: -1 | 1): CalWindow {
 
 /** The window the surface opens on — shared with the data wrapper so its first
  *  fetch asks for the span the first render will actually draw. */
-export function initialCalendarWindow(now: Date, initialMode?: CalHorizon): CalWindow {
+export function initialCalendarWindow(now: Date, initialMode?: CalHorizon, on: Date = now): CalWindow {
   return {
     mode: initialMode ?? readMode(),
-    selected: startOfDay(now),
-    monthCursor: startOfMonth(now),
-    yearCursor: now.getFullYear(),
+    selected: startOfDay(on),
+    monthCursor: startOfMonth(on),
+    yearCursor: on.getFullYear(),
     pastDays: 0,
   };
 }
@@ -147,6 +148,9 @@ export default function CalendarSurface({
   onPlanWeek,
   onGetReady,
   readyLine,
+  facing = false,
+  follow = null,
+  lead,
 }: {
   now: Date;
   ctx: DayCtx;
@@ -176,9 +180,16 @@ export default function CalendarSurface({
   /** Get ready (D-206) — the week crown's door when given. */
   onGetReady?: () => void;
   readyLine?: CrownLineData | null;
+  /** The selected day already has a page of its own beside this one (D-265), so
+   *  the month doesn't print it a second time under the grid. */
+  facing?: boolean;
+  /** Stand on this day, and move with it — the facing page's half of that. */
+  follow?: Date | null;
+  /** Replaces the horizon ladder (see `CalendarHeader`). */
+  lead?: ReactNode;
 }) {
   const persistMode = initialMode == null;
-  const [win, setWin] = useState<CalWindow>(() => initialCalendarWindow(now, initialMode));
+  const [win, setWin] = useState<CalWindow>(() => initialCalendarWindow(now, initialMode, follow ?? now));
   const { mode, selected, monthCursor, yearCursor, pastDays } = win;
 
   const weekOpts = useMemo(() => ({ weekStartsOn }), [weekStartsOn]);
@@ -356,6 +367,11 @@ export default function CalendarSurface({
   };
   jumpRef.current = jumpTo;
 
+  const followAt = follow ? startOfDay(follow).getTime() : null;
+  useLayoutEffect(() => {
+    if (followAt != null) jumpRef.current(new Date(followAt));
+  }, [followAt]);
+
   // "Take me to that day" — landing here from a calendar search hit. The bus
   // rather than a prop, for the reason in lib/calendarReveal.ts; and the
   // pending drain matters more here than on the desktop, because search
@@ -434,9 +450,10 @@ export default function CalendarSurface({
       fact: h.fact,
       factAccent: h.accent,
       date: heroDate,
+      horizon: mode,
       onJump: stableJump,
     });
-  }, [h.hero, h.fact, h.accent, heroDate, stableJump]);
+  }, [h.hero, h.fact, h.accent, heroDate, mode, stableJump]);
   // Leaving the tab must clear the bar, or it keeps a span nothing is showing.
   useEffect(() => () => heroSink.current?.(null), []);
 
@@ -493,6 +510,7 @@ export default function CalendarSurface({
           onPick={(d) => (monthDayIntent(selected, d) === "open" ? openMonthDay(d) : selectDay(d))}
           onOpenDay={openMonthDay}
           onOpenWeek={openWeek}
+          facing={facing}
           onFlickUp={() => openDay(selected)}
           onTapEvent={onTapEvent}
           onTapTask={onTapTask}
@@ -567,6 +585,7 @@ export default function CalendarSurface({
           onToday={goToday}
           onCurrentSpan={onCurrentSpan}
           now={now}
+          lead={lead}
         />
         {/* Seven columns, in the same place at every horizon that has them: the
             month's letters, or the week the selected day sits in. The row is

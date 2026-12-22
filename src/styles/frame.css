@@ -10,7 +10,7 @@
    no ground/panel distinction.
    ════════════════════════════════════════════════════════════════════════ */
 
-@media (min-width: 768px) {
+@media (min-width: 1024px), ((min-width: 768px) and (not ((max-height: 743px) and (orientation: landscape) and (pointer: coarse)))) {
   html:root,
   html:root body {
     background: var(--ground);

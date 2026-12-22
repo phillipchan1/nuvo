@@ -635,7 +635,7 @@ export default function MobileEventSheet({
 
     return (
       <>
-      <Sheet onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
+      <Sheet docked onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
         <div className={SHEET_BODY}>
           <SheetMast
             meta={
@@ -1223,7 +1223,7 @@ function MobileSlotSheet({
   const { title: sheetTitle, onContentScroll } = useSheetTitle("Block", titleInput);
 
   return (
-    <Sheet onClose={closeFlushing} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
+    <Sheet docked onClose={closeFlushing} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
       <div className={SHEET_BODY}>
         <SheetMast
           color={domain?.color}

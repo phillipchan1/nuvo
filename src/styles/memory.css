@@ -26,7 +26,7 @@
 .memory-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; width: 100%; }
 .memory-learn { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .memory-confirm { display: grid; gap: 8px; width: 100%; font-size: 12.5px; color: var(--ink-2); grid-template-columns: 1fr auto auto; align-items: center; }
-@media (max-width: 767px) { .memory-confirm { grid-template-columns: 1fr 1fr; } .memory-confirm > span { grid-column: 1 / -1; } }
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) { .memory-confirm { grid-template-columns: 1fr 1fr; } .memory-confirm > span { grid-column: 1 / -1; } }
 
 /* The sidebar's Memory row carries one dot when something new is sure enough
    to show you. No count, no motion; opening Memory clears it. */
@@ -99,7 +99,7 @@
   .memory-cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .memory-page { gap: 32px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .memory-tally { gap: 24px; }
   .memory-tally dd { font-size: 24px; }
   .memory-portrait-cell { height: 11px; }
@@ -203,7 +203,7 @@
   .mem-now { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "ask" "learn" "know" "week"; gap: 24px; }
   .mem-now > .mem-ask, .mem-now > .mem-week { margin-top: 0; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .mem-tile { padding: 10px; }
   .mem-tile-n { font-size: 17px; }
 }

@@ -25,6 +25,11 @@
 
 @source "./**/*.{tsx,ts,jsx,js,html}";
 
+/* `md:` means "the desktop layout", which is not the same as "768 wide": a phone
+   held open (D-265) is wider than that and still wears the phone shell. Same
+   condition as every desktop block below (hooks/useIsMobile.ts, PHONE_QUERY). */
+@custom-variant md (@media (min-width: 1024px), ((min-width: 768px) and (not ((max-height: 743px) and (orientation: landscape) and (pointer: coarse)))));
+
 /* ════════════════════════════════════════════════════════════════════════
    INSTRUMENT — Nuvo's design language (D-189). Grammar: docs/design-language.md.
 
@@ -1431,9 +1436,9 @@ textarea:focus {
 :root { --fab-clearance: 7rem; }
 .fab-clear { padding-bottom: var(--fab-clearance); }
 
-/* Phone-sized in either orientation — the second clause is a landscape phone
-   (short + coarse pointer), matching useIsMobile's QUERY. */
-@media (max-width: 767px), ((max-height: 500px) and (orientation: landscape) and (pointer: coarse)) {
+/* Phone-sized — a narrow window, or a phone held sideways or open (short, wide,
+   coarse pointer). The same list as PHONE_QUERY in hooks/useIsMobile.ts. */
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   :root { --field-h: 2.75rem; } /* 44px tap target on a phone */
 
   /* iOS Safari auto-zooms the page when a focused input computes under 16px —
@@ -3403,7 +3408,7 @@ html[data-orientation="on"] [data-sonner-toaster] {
   color: var(--muted) !important;
 }
 
-@media (max-width: 767px), ((max-height: 500px) and (orientation: landscape) and (pointer: coarse)) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   /* Comfortable momentum scrolling inside the column. */
   .mobile-scroll {
     -webkit-overflow-scrolling: touch;
@@ -3438,7 +3443,7 @@ html[data-orientation="on"] [data-sonner-toaster] {
    density stays a choice rather than an accident. The drawn box is untouched in
    every case — the extra area is padding on the button or an invisible bloom,
    so nothing on screen gets bigger. */
-@media (min-width: 768px) {
+@media (min-width: 1024px), ((min-width: 768px) and (not ((max-height: 743px) and (orientation: landscape) and (pointer: coarse)))) {
   .tap-desk { min-height: 24px; min-width: 24px; }
   /* Height-only, for full-width rows and flex-fill controls where a width
      floor means nothing — same split as `.tap-h`. */
@@ -3466,7 +3471,7 @@ html[data-orientation="on"] [data-sonner-toaster] {
    every `scrim atmosphere` full-screen ritual shell (Plan the week, Summit),
    so the app underneath read straight through it. Reopening the mobile query
    these rules were always written for. */
-@media (max-width: 767px), ((max-height: 500px) and (orientation: landscape) and (pointer: coarse)) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   /* A deck card being held but not yet picked up — the ramp makes the
      long-press wait legible: keep holding and it visibly arms. Duration
      matches LONG_PRESS_MS in MobileDeck. */
@@ -3829,7 +3834,7 @@ html .glass-grab {
 
 /* A phone: 16px text so iOS doesn't zoom (the global input rule sets it with
    !important — the mirror has to match it exactly), 44px lines and chips. */
-@media (max-width: 767px), ((max-height: 500px) and (orientation: landscape) and (pointer: coarse)) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .task-composer-input,
   .task-composer-mirror {
     font-size: 16px !important;

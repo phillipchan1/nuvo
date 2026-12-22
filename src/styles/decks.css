@@ -965,7 +965,7 @@ html:root .deck-fix-name:focus-visible { outline: none; box-shadow: 0 0 0 2px va
 .deck-fix-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
 .deck-fix-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .deck-fix[data-kind="risk"] .deck-fix-why { color: var(--signal); }
-@media (max-width: 767px) { .deck-fix-name { min-height: 44px; } }
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) { .deck-fix-name { min-height: 44px; } }
 
 /* The deck's unit ring above its horizon (D-231) — the Schedule's Today, one
    clock speed up: the same padding and hairline as the rail's day. */

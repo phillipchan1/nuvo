@@ -219,7 +219,7 @@ html.tauri-macos:not([data-lights="hidden"]) .st-brand { padding-left: var(--tit
   .st-stage {
     gap: 28px;
     grid-template-rows: auto auto;
-    padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px 44px;
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) calc(20px + env(safe-area-inset-right, 0px)) 44px calc(20px + env(safe-area-inset-left, 0px));
   }
   .st-hero { font-size: clamp(44px, 13vw, 64px); }
   .st-visual { display: none; }
@@ -228,7 +228,7 @@ html.tauri-macos:not([data-lights="hidden"]) .st-brand { padding-left: var(--tit
     z-index: 1;
     margin-top: -20px;
     border-radius: 18px 18px 0 0;
-    padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    padding: 28px calc(20px + env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 20px) calc(20px + env(safe-area-inset-left, 0px));
     box-shadow: 0 -1px 0 var(--line-1);
   }
   .st-door-inner { align-self: start; }

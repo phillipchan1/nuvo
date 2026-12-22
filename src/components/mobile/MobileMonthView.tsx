@@ -42,6 +42,7 @@ export default function MobileMonthView({
   onTapEvent,
   onTapTask,
   onToggleTask,
+  facing = false,
 }: {
   monthCursor: Date;
   ctx: DayCtx;
@@ -60,6 +61,8 @@ export default function MobileMonthView({
   onTapEvent?: (tap: CalendarTap) => void;
   onTapTask?: (taskId: string) => void;
   onToggleTask?: ToggleTask;
+  /** The selected day is on the facing page; don't say it twice. */
+  facing?: boolean;
 }) {
   // The peeking months are inert: a cell that is half off-screen under a moving
   // finger is a mis-tap, not a choice. They also carry the selection *clamped*
@@ -96,7 +99,7 @@ export default function MobileMonthView({
       {/* Outside the pager on purpose: this is a list you scroll, not a page
           you swipe. Inside TimePager a drag on a row was claimed as a tap and
           opened the event. */}
-      {isSameMonth(selected, monthCursor) && (
+      {!facing && isSameMonth(selected, monthCursor) && (
         <MonthDayPreview
           day={buildDayPlan(selected, ctx)}
           onOpen={() => onOpenDay(selected)}

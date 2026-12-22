@@ -106,16 +106,20 @@ export default function MobileDayView({
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const didAutoScroll = useRef(false);
+  const parkedFor = useRef(0);
   useLayoutEffect(() => {
     // The once-only guard belongs to the *automatic* park on open. A bump of
     // `recenter` is a person tapping Today, which has to land every time.
-    if (recenter === 0 && didAutoScroll.current) return;
-    didAutoScroll.current = true;
+    if (recenter === parkedFor.current && didAutoScroll.current) return;
     if (!plan.isToday || nowMin < winStart + 90) return;
     const raf = requestAnimationFrame(() => {
       const scroller = scrollParent(rootRef.current);
       const canvas = canvasRef.current;
       if (!scroller || !canvas) return;
+      // Claimed when it happens, not when it's asked for: an effect that is
+      // torn down and re-run before this frame must be able to ask again.
+      didAutoScroll.current = true;
+      parkedFor.current = recenter;
       const canvasTop =
         canvas.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
       const target = canvasTop + y(Math.min(nowMin, winEnd)) - stickyPx - 100;
@@ -123,7 +127,8 @@ export default function MobileDayView({
     });
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenter]);
+    // `loading`: until the calendar answers there is no canvas to park on.
+  }, [recenter, loading]);
 
   const itemArea = `calc(100% - ${CAL_GUTTER}px)`;
 

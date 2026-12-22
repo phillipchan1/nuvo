@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useSpread } from "../../hooks/useIsMobile";
 import { useKeyboardInset, useVisibleViewport } from "../../hooks/useKeyboardInset";
 import { rubberBand, releaseVelocity, type VelocitySample } from "../../lib/gesture";
 import { IconButton } from "../kit";
@@ -17,6 +18,14 @@ import { Icon } from "../Icon";
 // scroller is at its top and the gesture is downward), or a deliberate tap on
 // the scrim (< 10px travel, < 400ms — a drag that merely starts on the scrim
 // must not dismiss), or the ✕ / Escape.
+
+//
+// On a phone held OPEN (`useSpread`, D-265) the same sheet is the right-hand page
+// instead: it fills from the fold to the edge, so nothing you touch straddles the
+// crease. `docked` sheets — a record you opened — are not modal there: no scrim,
+// no scroll lock, no focus trap, and the list beside them stays live. Everything
+// else keeps its scrim. It is one element in both layouts, so folding the phone
+// never remounts a sheet or loses what is typed in it.
 
 // While any sheet is open the page behind must not scroll. body{overflow:hidden}
 // is a no-op here (the app's scroller is <main>, not body), so a body class
@@ -54,6 +63,7 @@ export default function Sheet({
   action,
   tall = false,
   fitViewport = false,
+  docked = false,
   contentClassName = "",
   onContentScroll,
 }: {
@@ -70,6 +80,9 @@ export default function Sheet({
    *  no body at all once the keyboard took its share. A sheet that hugs its
    *  content doesn't need it. */
   fitViewport?: boolean;
+  /** A record you opened, not a question you must answer: on an open phone it
+   *  sits beside the page it came from instead of over it. */
+  docked?: boolean;
   contentClassName?: string;
   /** so a sheet can react to its own scroll — the record uses it to fade its
    *  name into the title row only once the hero has left the screen. */
@@ -87,23 +100,42 @@ export default function Sheet({
   const titleId = useId();
   // Dialog semantics: focus moves in on open, Tab stays inside, and the
   // trigger gets focus back on close.
-  useDialogFocus(sheetRef);
+  const spread = useSpread();
+  const beside = spread && docked;
+  useDialogFocus(sheetRef, !beside);
+
+  useEffect(() => {
+    if (beside) return;
+    lockBackground();
+    return unlockBackground;
+  }, [beside]);
+
+  // Touching the page beside a docked sheet is a way out of its field. iOS blurs
+  // nothing on such a tap, and the tap may be about to swap this record for
+  // another, so commit first.
+  useEffect(() => {
+    if (!beside) return;
+    const onDown = (e: PointerEvent) => {
+      if (!sheetRef.current?.contains(e.target as Node)) flushFocus(sheetRef.current);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [beside]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Escape in the page beside a docked sheet belongs to that page.
+        const t = e.target;
+        if (beside && t instanceof HTMLElement && t !== document.body && !sheetRef.current?.contains(t)) return;
         e.stopPropagation();
         flushFocus(sheetRef.current);
         onClose();
       }
     };
     window.addEventListener("keydown", onKey, true);
-    lockBackground();
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      unlockBackground();
-    };
-  }, [onClose]);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose, beside]);
 
   const dismiss = () => {
     const sheet = sheetRef.current;
@@ -121,7 +153,14 @@ export default function Sheet({
 
     // Accelerate away — the UIKit dismiss curve, not a symmetric ease.
     sheet.style.transition = "transform 0.28s cubic-bezier(0.4, 0, 1, 1)";
-    sheet.style.transform = "translateY(110%)";
+    if (spread) {
+      // A page, not a drawer: it leaves the way it came, and quickly.
+      sheet.style.transition = "transform var(--d-base) var(--ease-out), opacity var(--d-base) var(--ease-out)";
+      sheet.style.transform = "translateX(24px)";
+      sheet.style.opacity = "0";
+    } else {
+      sheet.style.transform = "translateY(110%)";
+    }
 
     if (scrim) {
       // The fade-in holds opacity with `fill: both`; an animated value beats an
@@ -131,7 +170,7 @@ export default function Sheet({
       scrim.style.opacity = "0";
     }
 
-    setTimeout(onClose, 280);
+    setTimeout(onClose, spread ? 180 : 280);
   };
 
   // ── swipe-down anywhere on the panel ─────────────────────────────────────
@@ -147,6 +186,8 @@ export default function Sheet({
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>, fromBody: boolean) => {
+    // There is no bottom edge to swipe a page down to; ✕ closes it.
+    if (spread) return;
     if (fromBody && !scrollerAtTop()) return;
     drag.current = { startY: e.clientY, engaged: !fromBody, samples: [{ y: e.clientY, t: e.timeStamp }] };
   };
@@ -232,6 +273,7 @@ export default function Sheet({
     <div
       ref={scrimRef}
       className="ph-scrim"
+      data-docked={docked || undefined}
       style={
         visible
           ? {
@@ -268,7 +310,7 @@ export default function Sheet({
       <div
         ref={sheetRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!beside}
         aria-labelledby={title != null ? titleId : undefined}
         tabIndex={-1}
         // dvh, not vh: with iOS Safari's toolbars shown, 100vh is taller than
