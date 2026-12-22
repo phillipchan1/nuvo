@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../Icon";
 import { Button, Dot } from "../kit";
 import { useQueuedHead } from "../../hooks/useStandingQueue";
-import { isStandingSlot } from "../../lib/standingSlots";
+import { hasQueue } from "../../lib/standingSlots";
 import { TouchButton } from "./touch";
 import TaskRow from "../TaskRow";
 import type { AttendeeStatus, ExternalEvent, Label, RecurrenceScope, Slot, Task } from "../../lib/types";
@@ -635,7 +635,7 @@ export default function MobileEventSheet({
 
     return (
       <>
-      <Sheet onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
+      <Sheet docked onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
         <div className={SHEET_BODY}>
           <SheetMast
             meta={
@@ -1223,7 +1223,7 @@ function MobileSlotSheet({
   const { title: sheetTitle, onContentScroll } = useSheetTitle("Block", titleInput);
 
   return (
-    <Sheet onClose={closeFlushing} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
+    <Sheet docked onClose={closeFlushing} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
       <div className={SHEET_BODY}>
         <SheetMast
           color={domain?.color}
@@ -1292,7 +1292,7 @@ function MobileSlotSheet({
           </div>
         </SheetSection>
 
-        {onOpenStanding && isStandingSlot(slot) && slot.recurrence_id && (
+        {onOpenStanding && hasQueue(slot) && slot.recurrence_id && (
           <PhoneStandingDoor
             seriesId={slot.recurrence_id}
             name={slot.title.trim() || "this slot"}

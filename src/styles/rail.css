@@ -25,7 +25,7 @@
 @media (pointer: coarse) {
   :root { --tr-h: 48px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   :root {
     --tr-pad: 16px;
     --tr-check: 20px;
@@ -188,7 +188,7 @@ html:root .step-input:focus-visible { outline: none; }
 }
 
 /* The phone: full-bleed cells on hairlines, 48px, a 20px check. */
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .task-row {
     border-radius: 0;
     border-bottom: 1px solid var(--line-1);
@@ -211,7 +211,7 @@ html:root .step-input:focus-visible { outline: none; }
   font: 450 13px/1.4 var(--font-sans);
   color: var(--faint);
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px), ((min-width: 768px) and (not ((max-height: 743px) and (orientation: landscape) and (pointer: coarse)))) {
   .task-composer-flush { margin: 0 calc(-1 * var(--tr-pad)); }
 }
 /* The phone's reorder grip — a hold on it reorders (a touch drag would fight
@@ -323,7 +323,7 @@ html:root .step-input:focus-visible { outline: none; }
   .slot-run-head:has(.slot-run-open:hover)::before { opacity: 1; transition-duration: 0ms; }
 }
 html:root .slot-run-open:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--accent-ring); border-radius: 0; }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .slot-run-head { border-radius: 0; min-height: 44px; padding-top: 14px; }
   .slot-run-ring::before { inset: -12px; }
 }
@@ -737,7 +737,7 @@ html:root .rail-tab:focus-visible { outline: none; color: var(--ink); box-shadow
 .bulk-acts { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* A phone: the acts slide on one line. The same buttons at 36px, each with an
    invisible 44px hit area (the 8px gaps keep neighbours' areas apart). */
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .bulk-bar { padding: 8px 12px 10px; }
   .bulk-acts {
     flex-wrap: nowrap;
@@ -868,7 +868,7 @@ html:root .pace-now {
   flex-wrap: wrap;
   gap: 6px;
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .task-row-draft-acts .k-btn { min-height: 44px; padding: 0 14px; }
 }
 /* A step you just kept lands: one accent wash that fades, on its own layer. */
@@ -953,7 +953,7 @@ html:root .pace-now {
   .path-draft-reading::after { animation: none; width: 100%; opacity: 0.5; }
   [data-landed] > .task-row::after { animation: none; opacity: 0; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .path-draft-bar { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
   .path-draft-line .k-btn { min-height: 44px; }
   .path-draft-commit { width: 100%; }
@@ -1133,7 +1133,7 @@ html:root .crown-shape-item:focus-visible { outline: none; box-shadow: 0 0 0 2px
 .crown-shape-item > svg { flex: none; color: var(--faint); }
 .crown-proj-count { font-variant-numeric: tabular-nums; }
 .crown-proj-todo { color: var(--muted); white-space: nowrap; } /* a fact, not a fix: the fix is a Get ready card (D-259) */
-@media (max-width: 767px) { .crown-shape-item { min-height: 44px; } }
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) { .crown-shape-item { min-height: 44px; } }
 /* The row's ring fills the way the dials do (D-219). */
 .crown-ring circle { transition: stroke-dasharray var(--d-land, 380ms) var(--ease-land, cubic-bezier(.2,.8,.2,1)); }
 @media (prefers-reduced-motion: reduce) { .crown-ring circle { transition: none; } }

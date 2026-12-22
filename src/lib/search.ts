@@ -39,7 +39,17 @@ import {
   type VerticalData,
 } from "./vertical";
 
-export type SearchKind = "task" | "project" | "initiative" | "domain";
+export type SearchKind = "task" | "project" | "initiative" | "domain" | "slot";
+
+/** A repeating slot as search sees it (D-263): found by name, opened as its
+ *  page. A one-off slot isn't here — it has no page, only its block. */
+export interface SearchSlot {
+  id: string;
+  title: string;
+  domainId: string | null;
+  projectId: string | null;
+  active: boolean;
+}
 
 /** A matched stretch of the title — `[start, end)` — for the row to embolden. */
 export type MatchRange = readonly [number, number];
@@ -75,6 +85,8 @@ export interface SearchInput {
   today: string;
   /** Most recent first — what was opened from search on this device. */
   recent?: readonly RecentRef[];
+  /** The repeating slots (series), each a page with its queue. */
+  slots?: readonly SearchSlot[];
 }
 
 const LABEL: Record<SearchKind, string> = {
@@ -82,6 +94,7 @@ const LABEL: Record<SearchKind, string> = {
   project: "Projects",
   initiative: "Initiatives",
   domain: "Domains",
+  slot: "Slots",
 };
 
 /** Per section. The best of each kind is what matters; a wall of 40 task rows
@@ -361,6 +374,22 @@ function taskHit(v: VerticalData, t: Task, today: string, m: TextMatch | null): 
   };
 }
 
+function slotHit(v: VerticalData, s: SearchSlot, m: TextMatch | null): SearchHit {
+  const domainId = s.domainId ?? (s.projectId ? projectById(v, s.projectId)?.domainId ?? null : null);
+  const dom = domainById(v, domainId);
+  return {
+    kind: "slot",
+    id: s.id,
+    title: s.title,
+    context: dom?.name ?? "Repeating slot",
+    color: dom?.color,
+    // A paused series is still found — drawn receded, like shipped work.
+    done: !s.active,
+    ranges: m?.ranges ?? [],
+    score: (m?.score ?? 0) + 12,
+  };
+}
+
 /** A task the search can show: not trashed, and not a step of another task. */
 function searchable(t: Task): boolean {
   return t.status !== "trashed" && !t.parent_task_id;
@@ -386,7 +415,7 @@ export function searchSections(query: string, input: SearchInput): SearchSection
     return h;
   };
 
-  const hits: Record<SearchKind, SearchHit[]> = { task: [], project: [], initiative: [], domain: [] };
+  const hits: Record<SearchKind, SearchHit[]> = { task: [], project: [], initiative: [], domain: [], slot: [] };
 
   for (const p of v.projects) {
     const m = matchItem(words, p.name, [p.outcome, domainById(v, p.domainId)?.name]);
@@ -400,6 +429,11 @@ export function searchSections(query: string, input: SearchInput): SearchSection
     const m = matchItem(words, d.name, [d.intention]);
     if (m) hits.domain.push(bump(domainHit(d, m)));
   }
+  for (const s of input.slots ?? []) {
+    if (!s.title.trim()) continue;
+    const m = matchItem(words, s.title, [domainById(v, s.domainId)?.name]);
+    if (m) hits.slot.push(bump(slotHit(v, s, m)));
+  }
   for (const t of tasks) {
     if (!searchable(t)) continue;
     // The parent's name lets "deck slides" find the task "slides" in project "Deck".
@@ -409,7 +443,7 @@ export function searchSections(query: string, input: SearchInput): SearchSection
   }
 
   const sections: SearchSection[] = [];
-  for (const kind of ["task", "project", "initiative", "domain"] as const) {
+  for (const kind of ["task", "project", "initiative", "domain", "slot"] as const) {
     const list = hits[kind].sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, PER_KIND);
     if (list.length) sections.push({ kind, label: LABEL[kind], hits: list });
   }
@@ -430,6 +464,9 @@ export function recentHits(input: SearchInput): SearchHit[] {
     } else if (r.kind === "domain") {
       const d = domainById(v, r.id);
       if (d) out.push(domainHit(d, null));
+    } else if (r.kind === "slot") {
+      const s = input.slots?.find((x) => x.id === r.id);
+      if (s) out.push(slotHit(v, s, null));
     } else {
       const t = tasks.find((x) => x.id === r.id);
       if (t && searchable(t)) out.push(taskHit(v, t, today, null));

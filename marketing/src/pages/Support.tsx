@@ -1,6 +1,6 @@
 import { NuvoMark } from '@nuvo/mark'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { PRIVACY_URL, RELEASES_REPO, SUPPORT_EMAIL, SUPPORT_MAILTO, SUPPORT_RESPONSE } from '../config'
+import { APP_STORE_URL, PRIVACY_URL, RELEASES_REPO, SUPPORT_EMAIL, SUPPORT_MAILTO, SUPPORT_RESPONSE } from '../config'
 import { NavOpenAppCtas } from '../components/CtaButtons'
 
 /*
@@ -247,9 +247,12 @@ const TROUBLE = [
     q: 'How do I get Nuvo on my iPhone?',
     a: (
       <p>
-        Open <span className="mono text-[var(--text)]">app.nuvo.day</span> in Safari, tap Share,
-        then <strong className="text-[var(--text)]">Add to Home Screen</strong>. It installs as a
-        full-screen app with the same account and live sync. A native iPhone app is on the way.
+        Nuvo is live on the{' '}
+        <a href={APP_STORE_URL} className="text-[var(--accent)] underline-offset-2 hover:underline">
+          App Store
+        </a>{' '}
+        for iPhone, iPad and Apple Watch. Install it and sign in with the same account — everything
+        syncs live with the Mac app and the web.
       </p>
     ),
   },
@@ -1030,7 +1033,7 @@ export default function Support() {
                 {[
                   ['Mac', 'The native app is a universal build — Apple Silicon and Intel. It installs from a signed, notarized DMG and updates itself in the background.'],
                   ['Web', 'Any current browser — Chrome, Safari, Edge, Firefox. Nothing to install.'],
-                  ['iPhone', 'Open app.nuvo.day in Safari and Add to Home Screen. A native app is on the way.'],
+                  ['iPhone, iPad & Watch', 'The native app, live on the App Store for iPhone, iPad and Apple Watch. Same account, live sync.'],
                   ['Account', 'A Google account to sign in with, and a calendar worth connecting.'],
                 ].map(([name, body]) => (
                   <div key={name} className="grid gap-1 py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-5">

@@ -29,6 +29,13 @@ const PRIORITY_RANK: Record<Task["priority"], number> = { high: 0, medium: 1, lo
 
 /** A slot magnetizes work iff it recurs AND declares an affinity. A one-off or
  *  affinity-less slot is just a labeled container — no surprise pulls. */
+/** Any repeating slot's occurrence has a queue (D-263, amended 2026-12-20). A
+ *  domain or project is not needed to hold work — only to pull unqueued work in
+ *  by affinity, which is what `isStandingSlot` still decides. */
+export function hasQueue(s: Slot): boolean {
+  return !!s.recurrence_id;
+}
+
 export function isStandingSlot(s: Slot): boolean {
   return !!s.recurrence_id && (!!s.domain_id || !!s.project_id);
 }
@@ -65,7 +72,9 @@ export function routeToStanding(
    *  queued — it never falls into the general pool. */
   queued: Task[] = [],
 ): StandingRouting {
-  const standing = slots.filter(isStandingSlot).sort((a, b) => {
+  // Every repeating slot takes its queue; only affinity slots also pull from
+  // the pool (`matches` is false without a domain or project).
+  const standing = slots.filter(hasQueue).sort((a, b) => {
     const pa = a.project_id ? 0 : 1;
     const pb = b.project_id ? 0 : 1;
     return pa - pb || a.start_time.localeCompare(b.start_time);

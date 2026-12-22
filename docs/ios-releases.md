@@ -470,3 +470,27 @@ step) at `app-icon.svg` directly.
   secrets, revoke old key.
 - **Distribution cert:** annual renewal; re-export `.p12`, update `IOS_*`
   secrets, rebuild.
+
+## iPhone Duo
+
+The layout is done (D-265, `useSpread`). The native app can't show it yet: iOS runs an app built with
+an older SDK scaled down on the inner display, and only the **iOS 27.1 SDK** lets it reach the edges.
+CI builds with Xcode 26.6 (`macos-26` image, checked 2026-12-21).
+
+**Don't just bump Xcode.** The iOS 27 SDK ends an app at launch unless it adopts the UIScene lifecycle,
+and `tao` 0.35.3 (our Tauri 2.11.2) crashes when it tries. In order:
+
+1. Tauri 2.12+ (`tao` 0.37+), with `tauri-plugin-opener` and its npm twin released from their 2.5 hold.
+2. `UIApplicationSceneManifest` in Info.plist, from `scripts/ios-postinit.sh`.
+3. The release job on Xcode 27.1 or later.
+4. In the Duo simulator: launches; fills the inner display; `env(safe-area-inset-*)` is non-zero on the
+   side the system controls sit; opening and closing keeps an open task; an ordinary iPhone still
+   doesn't rotate. Apple says the inner display ignores the portrait lock, which is what we want, but
+   its talks contradict each other on it: look, don't assume.
+
+**The camera and clock run down the right edge**, folded and open, and an installed web app draws under
+them. So a full-screen phone surface clears its sides as well as its top: `.ph-shell`, `.ph-scrim`,
+`.ph-overlay`, `.f-flow`, or `.ph-inset` on a new one. Seen on the iOS 27.3 Duo simulator 2026-12-21, in
+Safari and from the Home Screen. In Safari the insets read 0, so check from the Home Screen.
+
+Sources: Apple's tech talk *Prepare your app for iPhone Duo* (111461); tauri-apps/tao#1244, #1245, #1340.

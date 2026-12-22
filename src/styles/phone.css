@@ -17,7 +17,7 @@
    length, so it is set a step up — and clamped, so "September 30" still fits
    beside the bar's controls on a 320px screen. `html:root` lifts it over
    momentum.css's own phone value. */
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   html:root {
     --text-display: clamp(25px, 8vw, 30px);
     --text-display--line-height: 1.1;
@@ -886,3 +886,132 @@ button.ph-dayhead { width: 100%; border-top: 0; border-left: 0; border-right: 0;
 .ph-crown-dials { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .ph-crown-name .k-stop { width: 5px; height: 5px; }
 .ph-hero .k-stop { margin-left: 0.04em; }
+
+/* ── The side strip ─────────────────────────────────────────────────────
+   A folded iPhone Duo keeps its camera and clock down the RIGHT edge, not the
+   top, so a full-screen page clears its sides too. 0 on every upright phone
+   without one. */
+.ph-shell,
+.ph-scrim,
+.ph-overlay,
+.ph-inset {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* Its Undo and Review sit at the right end — exactly under the camera. 600px is
+   sonner's own breakpoint, where a toast becomes the width of the screen. */
+@media (max-width: 600px) {
+  html:root [data-sonner-toaster][data-x-position="center"] {
+    left: calc(16px + env(safe-area-inset-left, 0px));
+  }
+  html:root [data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
+    width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE SPREAD — a phone held open (D-265, SPREAD_QUERY in useIsMobile.ts).
+
+   Two pages that meet exactly at the middle of the screen, which is where a
+   folding phone folds: no row, button or sheet ever straddles the crease, so
+   half-open needs no layout of its own. The bar of places turns to stand on the
+   left edge and takes ＋ and ✦ into it, so nothing floats over either page.
+
+   Layout only. Every element here is the one the folded phone draws.
+   ════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 768px) and (min-height: 501px) and (max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse) {
+  :root {
+    --spread-fold: 50vw;
+    --spread-nav: calc(72px + env(safe-area-inset-left, 0px));
+    --fab-clearance: 1.5rem; /* nothing floats over the page */
+  }
+
+  /* Open, each page insets its own outer edge: the fold must stay at 50vw. */
+  .ph-shell,
+  .ph-scrim { padding-left: 0; padding-right: 0; }
+
+  .ph-shell {
+    display: grid;
+    grid-template-columns: var(--spread-nav) calc(var(--spread-fold) - var(--spread-nav)) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .ph-shell > * { grid-column: 2; min-width: 0; }
+  .ph-shell > .ph-top { grid-row: 1; }
+  .ph-shell > main { grid-row: 3; }
+  .ph-shell[data-wide] > :not(.ph-nav) {
+    grid-column: 2 / -1;
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .ph-shell > .ph-nav {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 4px max(12px, env(safe-area-inset-bottom, 0px));
+    padding-left: calc(4px + env(safe-area-inset-left, 0px));
+    border-top: 0;
+    border-right: 1px solid var(--line-1);
+  }
+  .ph-nav > .ph-tab { min-height: 56px; }
+  /* The acts stand at the foot of the bar, ＋ lowest: the thumb's end. */
+  .ph-nav > .ph-launch,
+  .ph-nav > .ph-fab { position: static; flex: none; align-self: center; box-shadow: none; }
+  .ph-nav > .ph-launch { order: 1; margin-top: auto; border: 1px solid var(--line-2); }
+  .ph-nav > .ph-fab { order: 2; margin-top: 8px; }
+
+  .ph-shell > .ph-facing {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    padding-right: env(safe-area-inset-right, 0px);
+    border-left: 1px solid var(--line-1);
+  }
+  /* The day's name stands where the ladder does, a step under the one hero. */
+  .ph-facing-lead { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 4px; }
+  .ph-facing-lead > .ph-fact { padding: 0; }
+  html:root .ph-facing-lead .ph-hero { font-size: 18px; line-height: 1.2; letter-spacing: -0.02em; }
+
+  /* A toast stands over the left page, never across the crease. */
+  [data-sonner-toaster][data-x-position="center"] {
+    left: calc((var(--spread-nav) + var(--spread-fold)) / 2) !important;
+  }
+
+  /* A sheet is the right-hand page. */
+  .ph-scrim { align-items: flex-end; justify-content: stretch; animation-name: scrim-in; }
+  .ph-scrim > .ph-sheet {
+    width: calc(100vw - var(--spread-fold));
+    flex: 1 1 auto;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    border-radius: 0;
+    animation-name: spread-page-in;
+  }
+  .ph-scrim > .ph-sheet > .ph-grab-zone { visibility: hidden; height: 8px; min-height: 0; padding: 0; }
+  .ph-scrim[data-docked] { background: none; pointer-events: none; }
+  .ph-scrim[data-docked] > .ph-sheet {
+    pointer-events: auto;
+    border-left: 1px solid var(--line-1);
+    background: var(--panel);
+    box-shadow: none;
+  }
+
+  /* Neither is a flow full-screen: Plan the week, Memory and a slot's own page
+     take the right page, and the calendar they are about stays in reach. */
+  .f-flow,
+  .ph-overlay {
+    left: var(--spread-fold);
+    padding-left: 0;
+    padding-right: env(safe-area-inset-right, 0px);
+    border-left: 1px solid var(--line-1);
+  }
+}
+@keyframes spread-page-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}

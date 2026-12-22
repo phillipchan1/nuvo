@@ -159,22 +159,6 @@ export function CommittedMoves({ t, onUncommit }: { t: Task; onUncommit: (t: Tas
   );
 }
 
-/** A pool row's one move: into this slot's queue. */
-export function QueueIt({ t, name, onQueue }: { t: Task; name: string; onQueue: (t: Task) => void }) {
-  return (
-    <span className="flex shrink-0 items-center opacity-0 focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-      <IconButton
-        size="xs"
-        label={`Queue in ${name}`}
-        icon={<Icon name="plus" size={14} />}
-        onClick={(e) => {
-          e.stopPropagation();
-          onQueue(t);
-        }}
-      />
-    </span>
-  );
-}
 
 /** The standing slots that belong to a domain: its own, and its projects'. */
 export function useDomainStanding(domainId: string): Recurrence[] {

@@ -33,6 +33,9 @@ import { taskDomainColor } from "../../lib/vertical";
 import { mergeTaskLists } from "../../lib/taskMerge";
 import { type Shortcut } from "../../lib/shortcuts";
 import { useShortcutDoor } from "../../hooks/useShortcutDoor";
+import { useSpread } from "../../hooks/useIsMobile";
+import SpreadDay from "./SpreadDay";
+import { readMode } from "./CalendarSurface";
 import type { Floor } from "../../lib/readiness";
 import { DEFAULT_DURATION_MINUTES, type Slot, type Task } from "../../lib/types";
 import SettingsModal from "../SettingsModal";
@@ -256,7 +259,23 @@ export default function MobileShell() {
   // A task on the calendar opens the SAME sheet a task opens anywhere (D-111,
   // D-162) — it had its own thinner "Task block" sheet with an "Edit task" door
   // into the real one. Events and standing blocks keep theirs.
+  // A phone held open has two pages (D-265): the place you're in, and beside it
+  // what you opened from it — or, with nothing open, your day. Layout only; every
+  // sheet below is the same element folded or open.
+  const spread = useSpread();
+  /** Opening something from a PAGE replaces what the right page shows. Folded,
+   *  nothing can be open when a page is tapped, so this is a no-op there; opening
+   *  from inside a record still stacks on it, as it always has. */
+  const turnPage = () => {
+    if (!spread) return;
+    setDetailTarget(null);
+    setDetailFrame(null);
+    setTaskId(null);
+    setCalendarTap(null);
+    setStandingId(null);
+  };
   const openTap = (tap: CalendarTap) => {
+    turnPage();
     if (tap.kind === "block") setTaskId(tap.taskId);
     else setCalendarTap(tap);
   };
@@ -528,6 +547,7 @@ export default function MobileShell() {
   // Open a strategic-vertical item in the shared detail Sheet (nonce so the same
   // id re-fires). Used by the Projects/Initiatives tabs and global search alike.
   const openDetail = (kind: DetailTarget["kind"], id: string) => {
+    turnPage();
     setDetailTarget({ kind, id, n: Date.now() });
   };
 
@@ -552,23 +572,32 @@ export default function MobileShell() {
     setSearchOpen(false);
     openDetail(kind, id);
   };
+  const openTaskFromPage = (id: string) => {
+    turnPage();
+    setTaskId(id);
+  };
   const openTaskFromSearch = (id: string) => {
     setSearchOpen(false);
-    setTaskId(id);
+    openTaskFromPage(id);
   };
   // A calendar hit lands on the Calendar tab, on that day. The reveal is
   // published BEFORE the tab switch so `MobileCalendar` finds it pending when it
   // mounts — the same drain the desktop pane does (lib/calendarReveal.ts).
+  // Open, the day page beside you IS a calendar and takes the reveal where it is.
+  const showCalendar = () => {
+    if (spread) turnPage();
+    else setTab("calendar");
+  };
   const openEventFromSearch = (hit: EventHit) => {
     revealOnCalendar({ dateISO: eventHitDateISO(hit), eventId: hit.id });
     setSearchOpen(false);
-    setTab("calendar");
+    showCalendar();
   };
   // A day the query named ("friday") lands the same way, without an event.
   const openDateFromSearch = (dateISO: string) => {
     revealOnCalendar({ dateISO });
     setSearchOpen(false);
-    setTab("calendar");
+    showCalendar();
   };
 
   // Route a readiness "turn" to the surface that resolves it.
@@ -583,6 +612,25 @@ export default function MobileShell() {
   };
 
 
+  // Shared by the Calendar place and the day page beside the others.
+  const toggleTask = (id: string, done: boolean) => {
+    const t = taskById.get(id);
+    if (!t) return;
+    if (done) mutations.complete(t);
+    else mutations.uncomplete(t);
+  };
+  const captureAt = (start: Date) =>
+    setCapture({
+      kind: "task",
+      at: { start, durationMinutes: settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES },
+    });
+  /** A record is on the right page. */
+  const reading = Boolean(detailTarget || openTask || calendarTap || standingId || planOpen || memoryOpen);
+  /** The Month and the Agenda choose a day, so the day faces them. Week, Day and
+   *  Year want the width. */
+  const calHorizon = calHero?.horizon ?? readMode();
+  const facing = spread && tab === "calendar" && (calHorizon === "month" || calHorizon === "schedule");
+
   return (
     // Pin to the layout viewport with `fixed inset-0` rather than a percentage/
     // dvh height: on iOS standalone PWAs `100dvh`/`innerHeight` can resolve to the
@@ -590,7 +638,11 @@ export default function MobileShell() {
     // with a dead strip of body background beneath it. The layout viewport (what
     // fixed positioning fills) is the true full-screen box, so the nav sits flush.
     <MobileOpenTaskContext.Provider value={setTaskId}>
-    <div className="atmosphere fixed inset-0 flex flex-col">
+    <div
+      className="ph-shell atmosphere fixed inset-0 flex flex-col"
+      // A week or a year wants both pages, until you open something from it.
+      data-wide={tab === "calendar" && !facing && !reading ? "" : undefined}
+    >
       {/* The top bar — every tab's one hero (30px), then one line of fact.
           On the Calendar the hero is the SPAN you are looking at, handed up by
           the Calendar (`onHero`, D-125) — what a calendar's title bar says on
@@ -628,29 +680,17 @@ export default function MobileShell() {
           <MobileCalendar
             now={now}
             onTapEvent={openTap}
-            onTapTask={(id) => setTaskId(id)}
+            onTapTask={openTaskFromPage}
             // Ticking a task from a list row is the same act as anywhere else.
-            onToggleTask={(id, done) => {
-              const t = taskById.get(id);
-              if (!t) return;
-              if (done) mutations.complete(t);
-              else mutations.uncomplete(t);
-            }}
-            onTapEmpty={(start) =>
-              setCapture({
-                kind: "task",
-                at: {
-                  start,
-                  durationMinutes: settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES,
-                },
-              })
-            }
+            onToggleTask={toggleTask}
+            onTapEmpty={captureAt}
             draft={capture?.at ?? null}
             defaultDurationMins={settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES}
             // The span the top bar prints, and the day a capture files to.
             // The Calendar hands its hero up rather than drawing a row of its
             // own for it (D-125).
             onHero={setCalHero}
+            facing={facing}
             // The week crown's three doors: a project opens its record sheet, a
             // piece of its work opens its task sheet (where it gets a time), and
             // the door opens the same ritual the Week segment's card does — no
@@ -679,7 +719,7 @@ export default function MobileShell() {
                 action={action}
                 whenShown={whenShown}
                 onSelect={() => {}}
-                onOpen={() => setTaskId(t.id)}
+                onOpen={() => openTaskFromPage(t.id)}
                 onToggleDone={() => (t.status === "done" ? mutations.uncomplete(t) : mutations.complete(t))}
               />
             )}
@@ -735,6 +775,7 @@ export default function MobileShell() {
               slotTitle={slotTitle}
               onOpenSlot={(run, title) => {
                 const start = new Date(run.slot.start_time);
+                turnPage();
                 setCalendarTap({
                   kind: "slot",
                   slot: run.slot,
@@ -759,7 +800,7 @@ export default function MobileShell() {
               vertical={vertical}
               mutations={mutations}
               now={now}
-              onTapTask={(t) => setTaskId(t.id)}
+              onTapTask={(t) => openTaskFromPage(t.id)}
               onRestored={(face) => setSub(face)}
               selection={
                 sub === "trash"
@@ -783,6 +824,20 @@ export default function MobileShell() {
           </div>
         )}
       </main>
+
+      {/* The right-hand page of an open phone: a day, under whatever you open. */}
+      {spread && (tab !== "calendar" || facing) && (
+        <SpreadDay
+          beside={facing ? calHero : null}
+          now={now}
+          onTapEvent={openTap}
+          onTapTask={openTaskFromPage}
+          onToggleTask={toggleTask}
+          onTapEmpty={captureAt}
+          draft={capture?.at ?? null}
+          defaultDurationMins={settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES}
+        />
+      )}
 
       {/* Bulk actions — the same bar the desktop rail uses, sitting directly on
           the nav so it reads as a temporary mode over the screen rather than a
@@ -884,6 +939,8 @@ export default function MobileShell() {
       )}
       {openTask && (
         <MobileTaskSheet
+          // One record replaces another on an open phone; its drafts must not.
+          key={openTask.id}
           task={openTask}
           labels={labels}
           vertical={vertical}
@@ -896,6 +953,7 @@ export default function MobileShell() {
       )}
       {calendarTap && (
         <MobileEventSheet
+          key={calendarTap.kind === "event" ? calendarTap.id : calendarTap.kind === "slot" ? calendarTap.slot.id : calendarTap.taskId}
           tap={calendarTap}
           slotChildren={calendarTap.kind === "slot" ? slotChildTasks : undefined}
           labels={labels}
@@ -911,6 +969,7 @@ export default function MobileShell() {
           tasks={allTasks}
           onOpenItem={openPlanItem}
           onOpenTask={openTaskFromSearch}
+          onOpenSlot={(id) => { setSearchOpen(false); setStandingId(id); }}
           onOpenEvent={openEventFromSearch}
           onOpenDate={openDateFromSearch}
           onClose={() => setSearchOpen(false)}

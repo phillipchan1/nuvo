@@ -57,7 +57,7 @@ import {
 } from "./PopoverParts";
 import { Button, Checkbox, Chip, ChipButton, Dot, Kbd, Picker, Switch } from "./kit";
 import { useQueuedHead } from "../hooks/useStandingQueue";
-import { isStandingSlot } from "../lib/standingSlots";
+import { hasQueue } from "../lib/standingSlots";
 import { AltitudeIcon } from "./icons";
 import { ASSISTANT_NAME } from "../lib/assistant";
 import { supabase } from "../lib/supabase";
@@ -2691,7 +2691,7 @@ export function SlotPopover({
               />
             </div>
           </PopSection>
-          {onOpenStanding && isStandingSlot(slot) && slot.recurrence_id && (
+          {onOpenStanding && hasQueue(slot) && slot.recurrence_id && (
             <StandingDoor
               seriesId={slot.recurrence_id}
               name={slot.title.trim() || derivedTitle}

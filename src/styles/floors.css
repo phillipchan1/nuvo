@@ -663,7 +663,7 @@ html:root .ol-addrow-input:focus-visible { outline: none; box-shadow: none; }
   .fl-doc { grid-template-columns: minmax(0, 1fr); }
   .fl-doc-props { border-left: 0; border-top: 1px solid var(--line-1); }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .fl-th > [data-col]:not([data-col="keep"]),
   .fl-tr > [data-col]:not([data-col="keep"]) { display: none; }
   .fl-th, .fl-tr { grid-template-columns: var(--fl-cols-phone, minmax(0, 1fr) auto); padding: 0 16px; }

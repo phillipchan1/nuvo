@@ -29,6 +29,9 @@ export default function DesktopSearch({ onClose }: { onClose: () => void }) {
         // to the wall (rungPatch), and this is a drill-in by name.
         navigate({ ...lift, overlay: "none", rung: "domain", focus: { domainId: t.id, initiativeId: "", projectId: "" } }, "replace");
         return;
+      case "slot":
+        navigate({ ...lift, overlay: "standing", overlayId: t.id }, "replace");
+        return;
       case "event":
         navigate({ ...lift, overlay: "none", rung: "day" }, "replace");
         revealOnCalendar({ dateISO: eventHitDateISO(t.hit), eventId: t.hit.id });

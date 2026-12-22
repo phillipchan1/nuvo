@@ -637,14 +637,15 @@ export function commitToSittingPatch(
  *  or picked in the phone's "Put in a slot" — joins that slot's queue as
  *  committed work, so if it isn't done it comes back to the queue, not the
  *  Inbox. `standing_order` stays null: the rollover gives it the queue's front
- *  when it returns. An occurrence of a plain repeating slot (no domain or
- *  project) is not a home, and a task already homed there keeps its place. */
+ *  when it returns. Any repeating slot's occurrence is a home (a domain or
+ *  project only narrows what it pulls in); a one-off slot is not, and a task
+ *  already homed there keeps its place. */
 export function joinSittingPatch(
   occurrence: { recurrence_id?: string | null; domain_id?: string | null; project_id?: string | null },
   task: { standing_id?: string | null },
 ): { standing_id: string } | Record<string, never> {
   const series = occurrence.recurrence_id;
-  if (!series || !(occurrence.domain_id || occurrence.project_id)) return {};
+  if (!series) return {};
   if (task.standing_id === series) return {};
   return { standing_id: series };
 }

@@ -6,12 +6,23 @@
  *  any crawler that doesn't run JS — would see a privacy policy that isn't
  *  there. Every legal route must ship as real HTML. */
 
+import { VS, vsJsonLd } from './vs/seo'
+
 export const HOME_TITLE = 'Nuvo — Ambition, down to the hour'
 export const HOME_DESC =
   'Task management for ambitious people. Initiatives, projects, and every task beneath them — each with a time on your calendar — plus a planning partner that commits the week with you and keeps every day on course.'
 export const HOME_CANONICAL = 'https://nuvo.day/'
 
-export type RouteHead = { title: string; desc: string; canonical: string }
+export type RouteHead = {
+  title: string
+  desc: string
+  canonical: string
+  /** Share-card copy when it should differ from title/desc. Without it the
+   *  prerenderer uses title/desc, so no route's card claims to be the homepage. */
+  og?: { title: string; desc: string }
+  /** Emitted as <script type="application/ld+json"> in the prerendered head. */
+  jsonLd?: object
+}
 
 /** `canonical` matters: index.html hardcodes the homepage URL, so without this
  *  every route would tell search engines it *is* the homepage — which would keep
@@ -21,6 +32,10 @@ export const ROUTES: Record<string, RouteHead> = {
     title: HOME_TITLE,
     desc: HOME_DESC,
     canonical: HOME_CANONICAL,
+    og: {
+      title: HOME_TITLE,
+      desc: 'Initiatives, projects, and every task beneath them — each with a time on your calendar. Plan the week on Sunday; land it every day.',
+    },
   },
   '/method': {
     title: 'How the ambitious get it all done — the five habits · Nuvo',
@@ -47,6 +62,8 @@ export const ROUTES: Record<string, RouteHead> = {
     desc: 'Your personal Nuvo code. Friends get 50% off their first month; you get a free month when they pay. Nothing to apply for.',
     canonical: 'https://nuvo.day/share',
   },
+  '/vs/akiflow': { ...VS.akiflow, jsonLd: vsJsonLd('akiflow') },
+  '/vs/sunsama': { ...VS.sunsama, jsonLd: vsJsonLd('sunsama') },
 }
 
 // /help is the address people guess; serve the same page, canonical to /support.
@@ -58,4 +75,13 @@ ROUTES['/help'] = { ...ROUTES['/support'] }
  *  OAuth branding reviewer fetches "/" without running JS, and an un-prerendered
  *  SPA shell there reads as "the home page does not explain the app's purpose"
  *  and "the app name doesn't match" — there is no name or copy to find. */
-export const PRERENDER_PATHS = ['/', '/method', '/privacy', '/terms', '/support', '/share']
+export const PRERENDER_PATHS = [
+  '/',
+  '/method',
+  '/vs/akiflow',
+  '/vs/sunsama',
+  '/privacy',
+  '/terms',
+  '/support',
+  '/share',
+]

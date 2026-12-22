@@ -142,7 +142,7 @@ export function WeekPlanSheet({
 
   if (mode === "story") {
     return (
-      <div className="fixed inset-0 z-[60]">
+      <div className="ph-inset fixed inset-0 z-[60]">
         <WeekStory report={report} state={state} weekLabel={weekLabelOf(viewedWeekISO)} onClose={onClose} onSeeDetail={() => setMode("detail")} />
       </div>
     );
@@ -182,7 +182,7 @@ export function WeekPlanSheet({
   );
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--panel)]">
+    <div className="ph-inset fixed inset-0 z-[60] overflow-y-auto bg-[var(--panel)]">
       <div className="px-4 fab-clear pt-3">
         {/* `tense` was never passed, so walking back to a sealed week still read
             "Where the hours are going" over a week that had finished. No

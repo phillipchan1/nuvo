@@ -29,7 +29,7 @@ import { Stop } from "../kit";
  * still the jump-anywhere door: tapping it opens the OS date picker, which is
  * the only way to reach a date that is more than a few swipes away.
  */
-function CalendarTitle({ hero }: { hero: CalHero }) {
+export function CalendarTitle({ hero }: { hero: CalHero }) {
   const jumpRef = useRef<HTMLInputElement>(null);
   const canJump = Boolean(hero.date);
 

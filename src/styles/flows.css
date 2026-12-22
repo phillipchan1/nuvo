@@ -24,6 +24,8 @@
   z-index: 50;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background: var(--panel);
   color: var(--ink);
   animation: f-rise var(--d-slow) var(--ease-out) both;
@@ -51,7 +53,7 @@
 .f-top-title { font: 600 13px/1 var(--font-sans); color: var(--ink); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f-top-meta { font: 500 12.5px/1 var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The flow covers the WINDOW, so the macOS traffic lights float over its bar. */
-html.tauri-macos .f-flow > .f-top { padding-left: calc(var(--titlebar-x, 78px) + 4px); }
+html.tauri-macos:not([data-lights="hidden"]) .f-flow > .f-top { padding-left: calc(var(--titlebar-x, 78px) + 4px); }
 
 .f-main { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .f-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -319,7 +321,7 @@ html:root .f-receipt:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--
 .f-pips > i[data-done] { background: var(--ok); }
 
 /* ── Phone ──────────────────────────────────────────────────────────────── */
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .f-top {
     grid-template-columns: auto minmax(0, 1fr) auto;
     height: calc(56px + env(safe-area-inset-top, 0px));

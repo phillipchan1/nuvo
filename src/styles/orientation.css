@@ -282,7 +282,7 @@
 .teach-dim { border-radius: 10px; }
 
 /* ── Phone ───────────────────────────────────────────────────────────── */
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .tc-hero { font-size: 21px; }
   .ladder[data-size="dock"] .ladder-rung { grid-template-columns: 52px minmax(0, 1fr); }
 }

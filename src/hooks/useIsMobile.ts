@@ -6,32 +6,39 @@ import { useEffect, useState } from "react";
 // and laptops keep the full experience.
 export const MOBILE_BREAKPOINT = 768;
 
-// Width alone misses a phone held sideways: an 844×390 iPhone landscape would
-// render the three-pane desktop shell. The second clause catches any short
-// landscape *touch* viewport (pointer: coarse), while a 1024×768 landscape
-// iPad (taller than 500px) and a squat desktop window (fine pointer) both stay
-// on the desktop shell.
-const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px), ((max-height: 500px) and (orientation: landscape) and (pointer: coarse))`;
+// Width alone misses two things you hold in a hand and touch: a phone sideways
+// (844×390) and a folding phone held open (iPhone Duo, ~951×669). Both are wide
+// enough for the desktop shell and far too short for it — opened, a Duo gave the
+// desktop's rail 240px, project names one letter, and a day 84px. So a landscape
+// TOUCH viewport smaller than the smallest iPad (1024 wide or 744 tall, which
+// keep the desktop shell, D-218) is a phone too. A squat desktop window has a
+// fine pointer and is untouched.
+const HELD = "(max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)";
 
-function read(): boolean {
+/** Phone-sized. The same list opens every phone block in the CSS —
+ *  `tests/phone-spread.test.tsx` fails when one of them says something else. */
+export const PHONE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (${HELD})`;
+
+/** A phone held open: room for two pages side by side (D-265). Never a sideways
+ *  iPhone — at ~400px tall a second page is a letterbox. */
+export const SPREAD_QUERY = `(min-width: ${MOBILE_BREAKPOINT}px) and (min-height: 501px) and ${HELD}`;
+
+function read(query: string): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   // The native iOS app decides by viewport like every other surface (D-218).
   // It used to force MobileShell, which put an 11" iPad — 1180×820, a desktop's
-  // worth of room — on the phone layout. An iPhone still always lands on the
-  // phone shell: it is portrait-locked (scripts/ios-postinit.sh) and narrower
-  // than the breakpoint, and the short-landscape clause above catches it
-  // sideways anyway. An iPad in Split View narrower than 768 does too.
-  return window.matchMedia(QUERY).matches;
+  // worth of room — on the phone layout. An iPad in Split View narrower than
+  // 768 gets the phone shell too.
+  return window.matchMedia(query).matches;
 }
 
-/** True when the viewport is phone-sized. Reacts to rotation / resize. */
-export function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(read);
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => read(query));
 
   useEffect(() => {
     if (!window.matchMedia) return;
-    const mq = window.matchMedia(QUERY);
-    const onChange = () => setMobile(read());
+    const mq = window.matchMedia(query);
+    const onChange = () => setOn(read(query));
     onChange();
     // Safari < 14 only supports addListener
     if (mq.addEventListener) mq.addEventListener("change", onChange);
@@ -40,7 +47,19 @@ export function useIsMobile(): boolean {
       if (mq.removeEventListener) mq.removeEventListener("change", onChange);
       else mq.removeListener(onChange);
     };
-  }, []);
+  }, [query]);
 
-  return mobile;
+  return on;
+}
+
+/** True when the viewport is phone-sized. Reacts to rotation / resize / folding. */
+export function useIsMobile(): boolean {
+  return useMedia(PHONE_QUERY);
+}
+
+/** True when the phone shell has two pages to draw on (an open folding phone).
+ *  Implies `useIsMobile()`. It changes LAYOUT only: nothing may mount or unmount
+ *  a sheet on it, or folding the phone would throw away what you were typing. */
+export function useSpread(): boolean {
+  return useMedia(SPREAD_QUERY);
 }

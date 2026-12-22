@@ -34,7 +34,7 @@ import { parseDateISO, planningWeekStartISO, todayISO } from "../lib/dates";
 import { alternativesFor as composeAlternatives, asBusyBlock, composeWeek, slotsAsBusy, draftableKept, type ComposeInput, type DayContext, type Placement } from "../lib/compose";
 import { eventKey, eventSeriesKey, isEventHidden, readDay, toBusyBlocks } from "../lib/now";
 import { batchLooseWork, clusterInboxRuns, clusterWeek, synthTask, type Batch, type InboxGroup } from "../lib/batch";
-import { isStandingSlot, routeToStanding } from "../lib/standingSlots";
+import { hasQueue, isStandingSlot, routeToStanding } from "../lib/standingSlots";
 import { supabase } from "../lib/supabase";
 import { calibrate, confidence, weeklyBudgetMins } from "../lib/calibration";
 import { laneOf, readIntake, type WeekLane } from "../lib/intake";
@@ -181,7 +181,7 @@ export function useWeekDraft(opts: { autoTheme?: boolean; weekStartISO?: string;
   // ── layer 0 · standing slots: route matching work into the recurring blocks
   //    you've dedicated (6–8a trading, Tue frontier…) BEFORE anything else is
   //    placed. Cap-don't-cram, spill across occurrences. See docs/standing-slots.
-  const standingSlots = useMemo(() => weekSlots.filter(isStandingSlot), [weekSlots]);
+  const standingSlots = useMemo(() => weekSlots.filter(hasQueue), [weekSlots]);
   const standingSlotIds = useMemo(() => standingSlots.map((s) => s.id), [standingSlots]);
   const { data: standingChildren = NO_TASKS } = useSlotTasks(standingSlotIds);
   // minutes already inside each standing slot — a part-full block only takes

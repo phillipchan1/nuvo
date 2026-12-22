@@ -410,7 +410,7 @@ export default function MobileTaskSheet({
 
   return (
     <>
-      <Sheet onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
+      <Sheet docked onClose={close} title={sheetTitle} onContentScroll={onContentScroll} contentClassName={SHEET_SCROLL}>
         <div className={SHEET_BODY}>
           <SheetMast
             color={accent ?? domain?.color}

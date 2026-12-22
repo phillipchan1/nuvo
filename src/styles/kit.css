@@ -826,11 +826,11 @@ html:root [data-sonner-toaster] [data-sonner-toast] [data-button] {
    one x: 16px into the grid, as the crumb sits 16px into the rail. A page's
    views never jump as you move between pages, and they never move as you page
    (the Schedule's span can grow; the slot doesn't). */
-@media (min-width: 768px) {
+@media (min-width: 1024px), ((min-width: 768px) and (not ((max-height: 743px) and (orientation: landscape) and (pointer: coarse)))) {
   .app-panel .k-bar > .k-crumb { flex: none; width: calc(var(--rail-w, 360px) - 24px); max-width: none; }
   .app-panel .k-bar > .k-bar-tabs { margin-left: 16px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .k-bar { padding: 0 8px 0 12px; }
   .k-bar-tabs { margin-left: 8px; }
 }
@@ -893,7 +893,7 @@ html:root [data-sonner-toaster] [data-sonner-toast] [data-button] {
 html:root .k-dial-todo[data-act]:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-ring); }
 .k-dial-todo[data-done] { color: var(--ok, var(--landed)); }
 @media (prefers-reduced-motion: reduce) { .k-dial-arc { transition: none; } }
-@media (max-width: 767px) { .k-dial-todo[data-act] { min-height: 44px; } }
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) { .k-dial-todo[data-act] { min-height: 44px; } }
 .k-mark { display: grid; gap: 5px; min-width: 0; }
 .k-mark-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .k-mark-k {

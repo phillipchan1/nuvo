@@ -194,7 +194,7 @@ export default function SearchDoor({
   );
 }
 
-const NOUN: Record<SearchKind, string> = { task: "Task", project: "Project", initiative: "Initiative", domain: "Domain" };
+const NOUN: Record<SearchKind, string> = { task: "Task", project: "Project", initiative: "Initiative", domain: "Domain", slot: "Slot" };
 
 function hitItem(h: SearchHit): Item {
   return {
@@ -215,7 +215,7 @@ function hitItem(h: SearchHit): Item {
         }
         title={<Highlight text={h.title || "Untitled"} ranges={h.ranges} />}
         context={h.context}
-        meta={h.when ?? (h.done ? (h.kind === "task" ? "Done" : "Shipped") : NOUN[h.kind])}
+        meta={h.when ?? (h.done ? (h.kind === "task" ? "Done" : h.kind === "slot" ? "Paused" : "Shipped") : NOUN[h.kind])}
         signal={h.when === "Overdue"}
       />
     ),
