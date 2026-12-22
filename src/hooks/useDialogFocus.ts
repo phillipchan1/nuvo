@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -16,8 +16,13 @@ const INITIAL_FIELD = "[data-raise-keyboard]";
  * open (unless something inside already took it — e.g. an autofocused input),
  * keep Tab cycling inside, and hand focus back to the trigger on close.
  * Pair with role="dialog" aria-modal="true" on the panel.
+ *
+ * `modal` false: the panel still takes focus and hands it back, but Tab may
+ * leave it — the page beside it is live (a record docked on an open phone).
  */
-export function useDialogFocus(panelRef: RefObject<HTMLElement | null>) {
+export function useDialogFocus(panelRef: RefObject<HTMLElement | null>, modal = true) {
+  const trap = useRef(modal);
+  trap.current = modal;
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
@@ -29,7 +34,7 @@ export function useDialogFocus(panelRef: RefObject<HTMLElement | null>) {
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
+      if (e.key !== "Tab" || !trap.current) return;
       const nodes = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (n) => n.offsetParent !== null || n === document.activeElement,
       );

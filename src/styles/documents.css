@@ -291,7 +291,7 @@ html:root .set-theme:focus-visible .set-theme-tile { box-shadow: 0 0 0 2px var(-
 .set-index-item > svg:first-child { color: var(--muted); flex: none; }
 .set-index-item > span { flex: 1; min-width: 0; }
 .set-index-item > svg:last-child { color: var(--faint); flex: none; }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .set-main { padding: 4px 16px 32px; overflow: visible; }
   /* a row of fields wraps under its label and shares the width */
   .set-row-ctl:has(> .k-field) { flex: 1 1 100%; }
@@ -358,7 +358,7 @@ html:root .k-field > select:focus-visible { outline: none; }
 
 /* ── ui.tsx on a phone — Btn's 44px floor, SectionLabel's disclosure ──── */
 .k-section.ui-section { padding: 0 12px; margin-top: 6px; }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .k-btn.ui-btn { min-height: 44px; }
   .k-section.ui-section { height: 40px; margin-top: 0; }
   .k-section.ui-section > .k-section-toggle { min-height: 44px; }
@@ -1074,7 +1074,7 @@ html:root .band:focus-visible { box-shadow: 0 0 0 2px var(--accent-ring); }
 .lock-title { margin: 0; color: var(--ink); font: 700 28px/1.1 var(--font-sans); letter-spacing: -0.03em; }
 .lock-lead { margin: 8px 0 20px; color: var(--muted); font: 400 13px/1.5 var(--font-sans); }
 .lock-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line-1); }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   .lock-title { font-size: 25px; }
 }
 

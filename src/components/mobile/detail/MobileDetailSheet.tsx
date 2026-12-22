@@ -238,6 +238,7 @@ export default function MobileDetailSheet({
 
   return (
     <Sheet
+      docked
       tall
       title={titleNode}
       action={

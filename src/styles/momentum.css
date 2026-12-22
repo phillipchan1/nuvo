@@ -96,7 +96,7 @@
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.024em;
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), ((max-width: 1023px) and (max-height: 743px) and (orientation: landscape) and (pointer: coarse)) {
   :root { --text-display: 25px; }
 }
 :root .masthead.text-display {

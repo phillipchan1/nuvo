@@ -133,6 +133,14 @@ it needs to work on a phone.
   included: an iPad wide enough wears the desktop shell, an iPhone never does (D-218). So the
   desktop shell must work under a finger: a long-press reaches each right-click menu
   (`lib/touchContextMenu`), and a hover-revealed control also shows at `pointer-coarse:`.
+- **A phone held open is the phone shell on two pages** (D-265) — `useSpread()` beside
+  `useIsMobile()`. The place is the left page; what you opened from it, or your day
+  (`mobile/SpreadDay.tsx`), is the right; they meet at the middle of the screen, where the phone
+  folds. It is **layout only** (`styles/phone.css`, "The spread"): never mount or unmount a sheet on
+  `useSpread`, or folding loses what was typed. A record's Sheet says `docked` (live beside its
+  list); any other stays modal. Never write `(max-width: 767px)` or `(min-width: 768px)` in CSS by
+  hand — copy the full condition from a neighbour (`tests/phone-spread.test.tsx` fails otherwise);
+  in Tailwind `md:` already means "the desktop layout". Verify at 951×669 **with touch**, then 466×678.
 - **Mobile UI lives in `src/components/mobile/`.** Bottom bar = five equal navigation
   destinations **Calendar · Tasks · Projects · Initiatives · Domains**, opening on Calendar. Capture
   and Nuvo are *actions*, not places, so neither is a tab: they float above the bar

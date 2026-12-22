@@ -10310,3 +10310,35 @@ Affinity narrows the pool and Sunday's pull; it is not what makes a slot a home.
 offers the whole Inbox. (The first cut hid the door on *Morning Focus*, a repeating slot with no
 domain, and the user expected one.)
 *Status: shipped 2026-12-20 (`ee8c816f`; schema on production Neon, Worker deployed). Agent twins and the I1 check still to come — [`slot-queue.md`](../slot-queue.md).*
+
+
+**D-265 · 2026-12-21 · A phone held open is two pages, not a small desktop.**
+*(Asked by the operator: "lets get the app iphone duo ready. think of what that means and the best UI
+for it. i think we already have somewhat desktop view.")* Opened, an iPhone Duo is about 951×669: past
+the 768 breakpoint, so it got the desktop shell. That was wrong three ways. It was cramped (project
+names worn to "G..", a day 84px wide); it is built on dragging, unproven under a finger (D-218); and
+opening the phone swapped the whole shell, so the sheet you were in and what you had typed were gone.
+
+→ **The phone shell, on two pages.** The place you're in is the left page. The right page is what you
+opened from it, or your day when nothing is open: the planner grammar (pool left, time right) at phone
+size. Folding only changes layout; every sheet is the same element on both sides of it.
+→ **The pages meet at the middle of the screen**, which is the crease. No row, button, sheet or toast
+straddles it, so half-open needs no layout of its own (and the web is told nothing about the hinge).
+→ **A record sits beside its list, live**; tapping another row replaces it. A question (capture,
+search, settings) still dims the other page.
+→ **The Calendar's lenses take what they need:** Month and Agenda choose a day, so that day faces them
+and paging either moves both. Week, Day and Year take both pages, until you open something.
+→ **Plan the week, Memory and a slot's page take the right page**, so the calendar stays in reach.
+→ **By room and by finger, never by device name:** landscape, touch, under 1024 wide and 744 tall. An
+iPad mini is the first screen past it, so every iPad keeps the desktop shell (D-218 stands).
+
+**Anchor.** Closes no new row; **D3** and **D1** get their list and their day on one screen. Strains
+**P16** (few people own one), which is why it is one layout over the same parts and not a third shell,
+as D-218 asked. Four no's: no pool, no name, no data dependence.
+*Rejected:* tuning the desktop shell for this size (it still swaps shells on every fold). A layout per
+pose. **Not done:** dragging a task from the left page onto the day; a two-page layout for the open
+phone turned upright (669×951 stays one page).
+*Status: built 2026-12-21 on `claude/iphone-duo`, checked in touch-emulated Chromium at 951×669,
+890×626, 669×951, 475×669 and 466×678. The point sizes are third-party measurements; Apple publishes
+none. **Not yet seen in a Duo simulator or on a Duo.** The web app gets it on deploy; the App Store app
+waits on the iOS 27.1 SDK — [`ios-releases.md`](../ios-releases.md), "iPhone Duo".*

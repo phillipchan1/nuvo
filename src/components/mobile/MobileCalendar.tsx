@@ -26,7 +26,7 @@
 // so "what counts as busy" lives in exactly one place across all five lenses.
 
 import type { CrownLineData } from "../../lib/crownLine";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { addDays, addMonths, endOfMonth, endOfWeek, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import { useSettings, firstDayOfWeek } from "../../hooks/useSettings";
 import { useCalendarRangePrefetch, useExternalEvents } from "../../hooks/useCalendar";
@@ -115,6 +115,9 @@ export default function MobileCalendar({
   onGetReady,
   readyLine,
   initialMode,
+  facing,
+  follow,
+  lead,
 }: {
   now: Date;
   onTapEvent?: (tap: CalendarTap) => void;
@@ -139,6 +142,10 @@ export default function MobileCalendar({
   readyLine?: CrownLineData | null;
   /** Harnesses pin a lens without writing `nuvo-mobile-cal-mode`. */
   initialMode?: CalHorizon;
+  /** The two-page calendar of an open phone — see `CalendarSurface`. */
+  facing?: boolean;
+  follow?: Date | null;
+  lead?: ReactNode;
 }) {
   const { settings } = useSettings();
 
@@ -152,7 +159,7 @@ export default function MobileCalendar({
   // Where the surface is standing. Seeded with the same helper the surface
   // seeds itself from, so the first fetch asks for the span the first render
   // will actually draw.
-  const [win, setWin] = useState<CalWindow>(() => initialCalendarWindow(now, initialMode));
+  const [win, setWin] = useState<CalWindow>(() => initialCalendarWindow(now, initialMode, follow ?? now));
 
   const range = useMemo(() => calendarRange(win, weekOpts), [win, weekOpts]);
 
@@ -258,6 +265,9 @@ export default function MobileCalendar({
       onPlanWeek={onPlanWeek}
       onGetReady={onGetReady}
       readyLine={readyLine}
+      facing={facing}
+      follow={follow}
+      lead={lead}
     />
   );
 }

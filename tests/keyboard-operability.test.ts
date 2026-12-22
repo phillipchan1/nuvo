@@ -131,7 +131,7 @@ describe("keyboard operability", () => {
     }
     // The floor must live OUTSIDE the phone-only block, or it isn't a desktop
     // floor at all — which was the original bug, one level up.
-    const desktopBlock = css.slice(css.indexOf("@media (min-width: 768px)"));
+    const desktopBlock = css.slice(css.search(/@media \(min-width: 1024px\), \(\(min-width: 768px\)/));
     expect(desktopBlock).toMatch(/\.tap-desk\s*\{[^}]*min-height:\s*24px/);
     expect(desktopBlock).toMatch(/\.tap-desk\s*\{[^}]*min-width:\s*24px/);
   });
