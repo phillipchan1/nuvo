@@ -11,7 +11,7 @@
       "file": "checks.yml",
       "job": "checks",
       "id": "actionlint",
-      "sha256": "c54e959a8dd890627335d9fae9bec27a12a50c12d0af0c454af736115fc4bac2"
+      "sha256": "5d3ce67d63ae694ebed530e52b18f7f6a6892487a042dd1e30a258b0991e7f94"
     },
     {
       "file": "checks.yml",
