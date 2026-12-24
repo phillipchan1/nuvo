@@ -57,6 +57,7 @@ export function PlanRow({
   aside,
   meta,
   done,
+  taskId,
   onOpen,
 }: {
   time: string;
@@ -68,6 +69,8 @@ export function PlanRow({
   aside?: string | null;
   meta?: ReactNode;
   done?: boolean;
+  /** Which task this row is, so it can be picked up (`useCarry`). */
+  taskId?: string;
   onOpen?: () => void;
 }) {
   const inner = (
@@ -105,6 +108,7 @@ export function PlanRow({
         role="button"
         tabIndex={0}
         className="ph-row row-hover"
+        data-row-task={taskId}
         data-done={done || undefined}
         onClick={onOpen}
         onKeyDown={(e) => {

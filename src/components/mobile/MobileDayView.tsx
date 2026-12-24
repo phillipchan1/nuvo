@@ -27,7 +27,8 @@ import { isSameDay } from "date-fns";
 import { fmtMins } from "../../lib/now";
 import { DEFAULT_DURATION_MINUTES } from "../../lib/types";
 import type { CalendarTap } from "./MobileEventSheet";
-import { buildDayPlan, dayKey, layoutDay, scrollParent, span, tapFor, type DayCtx } from "./dayPlan";
+import { buildDayPlan, dayKey, layoutDay, scrollParent, span, tapFor, type CalDraft, type DayCtx } from "./dayPlan";
+import { toDateISO } from "../../lib/dates";
 import { CAL_EDGE, CAL_GUTTER, hourLabel } from "./CalendarChrome";
 import TimePager from "./TimePager";
 import { PlanRow, allDayTap, type ToggleTask } from "./planRows";
@@ -35,6 +36,7 @@ import { PlanRow, allDayTap, type ToggleTask } from "./planRows";
 import { blockDesignation } from "../../lib/slots";
 import { DAY_HOUR_PX, dateAtMinutes, minutesFromCanvasY, TAP_SNAP_MINS } from "./canvasTap";
 import { useCanvasPress } from "./useCanvasPress";
+import { dayBlockRef } from "./dayBlocks";
 
 const HOUR_PX = DAY_HOUR_PX;
 const MIN_ITEM_PX = 22; // a 15-min item stays readable without lying much
@@ -68,7 +70,7 @@ export default function MobileDayView({
   /** Empty-space tap — claim this time. Opens the one capture door, seeded. */
   onTapEmpty?: (start: Date) => void;
   /** The slot capture is currently claiming, drawn as a ghost on this day. */
-  draft?: { start: Date; durationMinutes: number } | null;
+  draft?: CalDraft | null;
   defaultDurationMins?: number;
   /** Bumped when the user asks to come back to now (the chrome's Today).
    *  Re-parks the now line even though the automatic park already happened. */
@@ -78,18 +80,23 @@ export default function MobileDayView({
   const laid = useMemo(() => layoutDay(plan.timed, selected), [plan, selected]);
   const nowMin = ctx.now.getHours() * 60 + ctx.now.getMinutes();
 
+  const carrying = Boolean(draft?.carried);
+
   // The canvas window: the working hours, widened to hold anything scheduled
   // outside them, snapped to whole hours — every pixel earns its place, and an
   // empty day still draws the real working window (useful with zero data).
   const [winStart, winEnd] = useMemo(() => {
     let s = ctx.workStart;
     let e = ctx.workEnd;
+    // Something in hand can go in the evening: the day opens downward, so nothing
+    // under the finger moves.
+    if (carrying) e = Math.max(e, 23 * 60);
     for (const l of laid) {
       s = Math.min(s, l.startMin);
       e = Math.max(e, l.endMin);
     }
     return [Math.max(0, Math.floor(s / 60) * 60), Math.min(1440, Math.ceil(e / 60) * 60)];
-  }, [ctx.workStart, ctx.workEnd, laid]);
+  }, [ctx.workStart, ctx.workEnd, laid, carrying]);
   const y = (min: number) => ((min - winStart) * HOUR_PX) / 60;
   const hours = useMemo(() => {
     const out: number[] = [];
@@ -187,6 +194,7 @@ export default function MobileDayView({
                   onToggle: onToggleTask ? (next) => onToggleTask(t.id, next) : undefined,
                 }}
                 title={t.title}
+                taskId={t.id}
                 onOpen={() => onTapTask?.(t.id)}
               />
             ))}
@@ -203,6 +211,9 @@ export default function MobileDayView({
             <div
               ref={canvasRef}
               data-day-canvas
+              data-day={toDateISO(selected)}
+              data-from={winStart}
+              data-to={winEnd}
               className={`relative mb-8 mt-3 ${plan.isBygone ? "opacity-70" : ""}`}
               // The surface's one edge — see `CAL_EDGE`. The column this canvas
               // draws has to begin where the week row's lit cell does.
@@ -251,6 +262,7 @@ export default function MobileDayView({
                 return (
                   <button
                     key={i}
+                    ref={dayBlockRef(b)}
                     data-cal-item
                     data-kind={b.kind}
                     data-done={b.done || undefined}

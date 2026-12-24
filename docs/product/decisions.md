@@ -10336,10 +10336,35 @@ iPad mini is the first screen past it, so every iPad keeps the desktop shell (D-
 **P16** (few people own one), which is why it is one layout over the same parts and not a third shell,
 as D-218 asked. Four no's: no pool, no name, no data dependence.
 *Rejected:* tuning the desktop shell for this size (it still swaps shells on every fold). A layout per
-pose. **Not done:** dragging a task from the left page onto the day; a two-page layout for the open
-phone turned upright (669×951 stays one page).
+pose. *(Left undone here, done in D-266: dragging a task onto the day, and two pages upright.)*
 *Status: built 2026-12-21 on `claude/iphone-duo`, checked in touch-emulated Chromium at 951×669,
 890×626, 669×951, 475×669 and 466×678. The point sizes are third-party measurements; Apple publishes
 none. Seen in the iOS 27.3 Duo simulator, web and native, 2026-12-21; **not on a real Duo.** The web app
 gets it on deploy; the App Store app with the iOS 27.1 SDK move on `claude/ios27-native` —
 [`ios-releases.md`](../ios-releases.md), "iPhone Duo".*
+
+**D-266 · 2026-12-24 · Open, work moves between the two pages by hand; upright, the pages stack.**
+*(Asked by the operator, with the phone in hand: "i feel like it should have a really great unfolded UI
+experience.")* D-265 put the list and the day face to face, then left both of these undone.
+
+→ **Hold a task and it lifts; let go where you want it.** On a time, it gets that time. On a day, it
+files there, and a pause opens that day so you can reach an hour on it. On a slot, it joins. On another
+task, after the Schedule's own pause, the two share a slot. A block already on the day moves the same
+way. What a block does with it is `gatherActFor`'s answer, as on the desktop (D-170), and the writes
+are the desktop's, each undone from its toast.
+→ **What the hold already meant, it still means:** let go without moving and the row is selected. A
+scroll, a swipe and a tap are untouched, and the tap path (Reschedule, Put in a slot) stays the one
+that is always visible.
+→ **Only on two pages.** Folded, there is nothing to carry a task to: D-172's "the phone has no drag"
+stands there.
+→ **Turned upright (669×951) the fold runs across, so the pages stack:** the place above it, your day
+or what you opened below. While the keyboard is up a sheet takes the room above the fold too. A flow
+(Plan the week, Memory) takes the whole page beside the bar; half the height can't hold its steps.
+
+**Anchor.** **D3** and **D1**, as D-265. Strains **P16** the same way, with the same answer: one layout,
+no third shell. Four no's: no pool, no name, no data dependence.
+*Rejected:* dragging on a folded phone. A drag handle on every row (a mark for one device).
+*Not done:* carrying several selected tasks at once; moving a slot by hand.
+*Status: built 2026-12-24 on `claude/duo-unfolded`, checked in touch-emulated Chromium at 951×669,
+669×951, 626×890, 466×678 and 393×852. **Not yet felt on a Duo or in WebKit**, which is where a held
+finger behaves most differently. The App Store app shows none of it until the iOS 27 build ships.*
