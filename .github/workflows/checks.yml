@@ -66,7 +66,12 @@ jobs:
           export PATH="/tmp:${PATH}"
           # Style/info on the release scripts is noisy (SC2129, SC2012).
           # SHELLCHECK_OPTS=-S warning keeps error/warning; shellcheck stays on.
+          # GitHub's own hosted image, newer than this actionlint's label list.
+          # Written here because the guard below allows no such file in .github.
+          # Drop it once actionlint knows the label.
+          printf 'self-hosted-runner:\n  labels: [xcode-27]\n' > .github/actionlint.yaml
           /tmp/actionlint -color
+          rm .github/actionlint.yaml
       - id: setup-node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

@@ -10339,8 +10339,9 @@ as D-218 asked. Four no's: no pool, no name, no data dependence.
 pose. *(Left undone here, done in D-266: dragging a task onto the day, and two pages upright.)*
 *Status: built 2026-12-21 on `claude/iphone-duo`, checked in touch-emulated Chromium at 951×669,
 890×626, 669×951, 475×669 and 466×678. The point sizes are third-party measurements; Apple publishes
-none. **Not yet seen in a Duo simulator or on a Duo.** The web app gets it on deploy; the App Store app
-waits on the iOS 27.1 SDK — [`ios-releases.md`](../ios-releases.md), "iPhone Duo".*
+none. Seen in the iOS 27.3 Duo simulator, web and native, 2026-12-21; **not on a real Duo.** The web app
+gets it on deploy; the App Store app with the iOS 27.1 SDK move on `claude/ios27-native` —
+[`ios-releases.md`](../ios-releases.md), "iPhone Duo".*
 
 **D-266 · 2026-12-24 · Open, work moves between the two pages by hand; upright, the pages stack.**
 *(Asked by the operator, with the phone in hand: "i feel like it should have a really great unfolded UI
