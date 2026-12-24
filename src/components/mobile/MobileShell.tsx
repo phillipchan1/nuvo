@@ -6,7 +6,8 @@ import { takeNotionReturn } from "../../lib/notionReturn";
 import { TouchSegmented, SegCount } from "./touch";
 import { PhoneNav, PhoneTopBar } from "./ShellChrome";
 import { format } from "date-fns";
-import { todayISO, toDateISO } from "../../lib/dates";
+import { toast } from "sonner";
+import { sameClockOn, todayISO, toDateISO } from "../../lib/dates";
 import { useMobileOverlayHistory } from "../../hooks/useMobileOverlayHistory";
 import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 import { useSettings } from "../../hooks/useSettings";
@@ -29,12 +30,15 @@ import { deriveSlotTitle } from "../../lib/slots";
 import { toggleGroup } from "../../lib/selection";
 import { useRealtime } from "../../hooks/useRealtime";
 import { useAgentContext } from "../../hooks/useAgentContext";
-import { taskDomainColor } from "../../lib/vertical";
+import { taskDomainColor, taskDomainId } from "../../lib/vertical";
 import { mergeTaskLists } from "../../lib/taskMerge";
 import { type Shortcut } from "../../lib/shortcuts";
 import { useShortcutDoor } from "../../hooks/useShortcutDoor";
 import { useSpread } from "../../hooks/useIsMobile";
 import SpreadDay from "./SpreadDay";
+import { useCarry, type CarryDrop } from "./useCarry";
+import CarryGhost from "./CarryGhost";
+import type { CalDraft } from "./dayPlan";
 import { readMode } from "./CalendarSurface";
 import type { Floor } from "../../lib/readiness";
 import { DEFAULT_DURATION_MINUTES, type Slot, type Task } from "../../lib/types";
@@ -624,6 +628,54 @@ export default function MobileShell() {
       kind: "task",
       at: { start, durationMinutes: settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES },
     });
+  // Work goes from one page to the other by hand (D-266). The acts are the
+  // Schedule's own, and each one undoes from its toast.
+  const defaultMinutes = settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES;
+  const putDown = (t: Task, drop: CarryDrop) => {
+    // A repeating task placed by hand keeps its place. Marked AFTER the act: the
+    // outbox folds a row's later patch into its earliest queued one (D-170).
+    const keep = (placed: Task[]) =>
+      placed.forEach((p) => {
+        if (p.recurrence_id && !p.recurrence_overridden) mutations.patchTask(p.id, { recurrence_overridden: true });
+      });
+    const undo = { undo: "toast" as const };
+    if (drop.kind === "slot") {
+      slotMutations.gatherIntoSlot(drop.slot, [t], allTasks.filter((c) => c.slot_id === drop.slot.id && c.status !== "trashed"));
+      return keep([t]);
+    }
+    if (drop.kind === "task") {
+      const into = taskById.get(drop.taskId);
+      if (!into?.start_time) return;
+      void slotMutations
+        .createSlotWith([into, t], new Date(into.start_time), (x) => taskDomainId(vertical, x))
+        .catch((e) => {
+          console.warn("[nuvo] make-a-slot failed:", e);
+          toast.error("Couldn't make that slot — the tasks are unchanged");
+        });
+      return keep([into, t]);
+    }
+    const start = drop.kind === "time" ? drop.start : sameClockOn(t, drop.dateISO);
+    // Put back where it was.
+    if (start && t.start_time && start.getTime() === new Date(t.start_time).getTime()) return;
+    if (start) mutations.block(t, start, undefined, undo);
+    else if (drop.kind === "day") mutations.planFor(t, drop.dateISO, undo);
+    keep([t]);
+  };
+  const { carry, ghostRef, at: carryAt } = useCarry({
+    enabled: spread && pickedIds.size === 0,
+    taskOf: (id) => taskById.get(id),
+    defaultMinutes,
+    onLift: turnPage,
+    onHold: (t) => {
+      if (tab === "tasks" && sub !== "trash") setPickedIds(new Set([t.id]));
+    },
+    onDrop: putDown,
+  });
+  const draft: CalDraft | null =
+    carry?.drop?.kind === "time"
+      ? { start: carry.drop.start, durationMinutes: carry.minutes, carried: true }
+      : capture?.at ?? null;
+
   /** A record is on the right page. */
   const reading = Boolean(detailTarget || openTask || calendarTap || standingId || planOpen || memoryOpen);
   /** The Month and the Agenda choose a day, so the day faces them. Week, Day and
@@ -684,7 +736,7 @@ export default function MobileShell() {
             // Ticking a task from a list row is the same act as anywhere else.
             onToggleTask={toggleTask}
             onTapEmpty={captureAt}
-            draft={capture?.at ?? null}
+            draft={draft}
             defaultDurationMins={settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES}
             // The span the top bar prints, and the day a capture files to.
             // The Calendar hands its hero up rather than drawing a row of its
@@ -834,8 +886,24 @@ export default function MobileShell() {
           onTapTask={openTaskFromPage}
           onToggleTask={toggleTask}
           onTapEmpty={captureAt}
-          draft={capture?.at ?? null}
+          draft={draft}
           defaultDurationMins={settings?.default_task_duration_minutes ?? DEFAULT_DURATION_MINUTES}
+        />
+      )}
+
+      {carry && (
+        <CarryGhost
+          ref={ghostRef}
+          carry={carry}
+          at={carryAt.current}
+          color={taskDomainColor(vertical, carry.task)}
+          into={
+            carry.drop?.kind === "slot"
+              ? slotTitle(carry.drop.slot, allTasks.filter((c) => c.slot_id === (carry.drop as { slot: Slot }).slot.id))
+              : carry.drop?.kind === "task"
+                ? taskById.get(carry.drop.taskId)?.title
+                : undefined
+          }
         />
       )}
 

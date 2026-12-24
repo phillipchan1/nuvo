@@ -140,7 +140,11 @@ it needs to work on a phone.
   `useSpread`, or folding loses what was typed. A record's Sheet says `docked` (live beside its
   list); any other stays modal. Never write `(max-width: 767px)` or `(min-width: 768px)` in CSS by
   hand — copy the full condition from a neighbour (`tests/phone-spread.test.tsx` fails otherwise);
-  in Tailwind `md:` already means "the desktop layout". Verify at 951×669 **with touch**, then 466×678.
+  in Tailwind `md:` already means "the desktop layout". **Turned upright the pages stack** (D-266), the
+  place over your day. **Open, a held task is carried between the pages** (`mobile/useCarry.ts`, the one
+  drag on the phone): it reads the day off `data-day` / `data-day-canvas`, takes a block's meaning from
+  `gatherActFor`, and `MobileShell.putDown` writes. A row is carriable when it says `data-row-task`.
+  Verify at 951×669 and 669×951 **with touch**, then 466×678.
 - **Mobile UI lives in `src/components/mobile/`.** Bottom bar = five equal navigation
   destinations **Calendar · Tasks · Projects · Initiatives · Domains**, opening on Calendar. Capture
   and Nuvo are *actions*, not places, so neither is a tab: they float above the bar
@@ -286,7 +290,7 @@ it needs to work on a phone.
   `resolveBlockDrop` in `lib/slots`. A block's edges place beside; its middle gathers (join ·
   combine · absorb · merge), a task's only after `COMBINE_DWELL_MS`. The Schedule's drag
   tracker shows that answer and the drop handlers write it — **never re-decide it in a
-  handler**. Verify every pair at `?gather` (`GatherHarness`). The phone has no drag, so it
+  handler**. Verify every pair at `?gather` (`GatherHarness`). The folded phone has no drag, so it
   reaches the same acts by tap: the task sheet's **Put in a slot** lists `slotPicksFor`,
   which is built on `gatherActFor` (D-172). One sync trap it hit: the
   outbox folds a row's later patch into its EARLIEST queued op, at that op's place in line —
