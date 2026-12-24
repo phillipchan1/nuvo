@@ -37,7 +37,7 @@ import type { RenderCrownTask } from "../../hooks/useWeekCrown";
 import { parseDateISO } from "../../lib/dates";
 import { clearCalendarReveal, onCalendarReveal, pendingCalendarReveal } from "../../lib/calendarReveal";
 import type { CalendarTap } from "./MobileEventSheet";
-import { buildDayPlan, dayReadout, scrollParent, type DayCtx } from "./dayPlan";
+import { buildDayPlan, dayReadout, scrollParent, type CalDraft, type DayCtx } from "./dayPlan";
 import {
   CalendarHeader,
   LensZoom,
@@ -167,7 +167,7 @@ export default function CalendarSurface({
   onToggleTask?: ToggleTask;
   /** Empty-space tap on the Day canvas — claim that time (D-130). */
   onTapEmpty?: (start: Date) => void;
-  draft?: { start: Date; durationMinutes: number } | null;
+  draft?: CalDraft | null;
   defaultDurationMins?: number;
   /** Where the hero goes: the app's top bar owns it, not this chrome (D-125).
    *  Called whenever the span or its one fact changes, and with `null` on the

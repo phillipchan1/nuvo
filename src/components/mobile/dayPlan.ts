@@ -125,6 +125,10 @@ export function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+/** Time being claimed, drawn as a ghost: a capture's, or where a task in hand
+ *  would land (`carried`, D-266). */
+export type CalDraft = { start: Date; durationMinutes: number; carried?: boolean };
+
 export interface TimedItem {
   title: string;
   start: Date;

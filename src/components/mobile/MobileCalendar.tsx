@@ -39,7 +39,7 @@ import { isEventHidden } from "../../lib/now";
 import type { Task } from "../../lib/types";
 import type { RenderCrownTask } from "../../hooks/useWeekCrown";
 import type { CalendarTap } from "./MobileEventSheet";
-import { DAY_MS, type DayCtx } from "./dayPlan";
+import { DAY_MS, type CalDraft, type DayCtx } from "./dayPlan";
 import type { CalHero, CalHorizon } from "./CalendarChrome";
 import type { ToggleTask } from "./planRows";
 import CalendarSurface, {
@@ -126,7 +126,7 @@ export default function MobileCalendar({
   /** Complete / reopen a task from a list row (agenda, month preview). */
   onToggleTask?: ToggleTask;
   onTapEmpty?: (start: Date) => void;
-  draft?: { start: Date; durationMinutes: number } | null;
+  draft?: CalDraft | null;
   defaultDurationMins?: number;
   /** The span the top bar shows, handed up from the surface (D-125). */
   onHero?: (h: CalHero | null) => void;

@@ -23,7 +23,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { addDays, isSameDay } from "date-fns";
 import { DEFAULT_DURATION_MINUTES } from "../../lib/types";
 import type { CalendarTap } from "./MobileEventSheet";
-import { buildDayPlan, dayKey, layoutDay, scrollParent, tapFor, type DayCtx, type DayPlan } from "./dayPlan";
+import { buildDayPlan, dayKey, layoutDay, scrollParent, tapFor, type CalDraft, type DayCtx, type DayPlan } from "./dayPlan";
 import { CAL_EDGE, CAL_GUTTER, hourLabel } from "./CalendarChrome";
 import TimePager from "./TimePager";
 import { columnFromCanvasX, dateAtMinutes, minutesFromCanvasY, WEEK_TAP_SNAP_MINS } from "./canvasTap";
@@ -57,7 +57,7 @@ export default function MobileWeekView({
   /** Empty-space tap — claim this time on that column's day (D-175). */
   onTapEmpty?: (start: Date) => void;
   /** The slot capture is claiming, drawn as a ghost in its column. */
-  draft?: { start: Date; durationMinutes: number } | null;
+  draft?: CalDraft | null;
   defaultDurationMins?: number;
   /** See `MobileDayView` — the chrome's Today asking for now, again. */
   recenter?: number;
