@@ -10340,5 +10340,6 @@ pose. **Not done:** dragging a task from the left page onto the day; a two-page 
 phone turned upright (669×951 stays one page).
 *Status: built 2026-12-21 on `claude/iphone-duo`, checked in touch-emulated Chromium at 951×669,
 890×626, 669×951, 475×669 and 466×678. The point sizes are third-party measurements; Apple publishes
-none. **Not yet seen in a Duo simulator or on a Duo.** The web app gets it on deploy; the App Store app
-waits on the iOS 27.1 SDK — [`ios-releases.md`](../ios-releases.md), "iPhone Duo".*
+none. Seen in the iOS 27.3 Duo simulator, web and native, 2026-12-21; **not on a real Duo.** The web app
+gets it on deploy; the App Store app with the iOS 27.1 SDK move on `claude/ios27-native` —
+[`ios-releases.md`](../ios-releases.md), "iPhone Duo".*
