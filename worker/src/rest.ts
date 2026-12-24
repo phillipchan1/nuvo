@@ -45,7 +45,7 @@ export const REST_PREFIX = "/api/rest/v1";
 export const REST_CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, prefer, accept, accept-profile, content-profile, range, x-supabase-api-version",
+    "authorization, x-client-info, apikey, content-type, prefer, accept, accept-profile, content-profile, range, x-supabase-api-version, x-retry-count",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, PATCH, DELETE, OPTIONS",
   "Access-Control-Expose-Headers": "content-range, content-location, x-read-at, x-nuvo-delta",
   // Every builder call carries Authorization, so every new URL is preflighted.
