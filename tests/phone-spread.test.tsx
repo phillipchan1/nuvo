@@ -46,7 +46,9 @@ describe("which layout a screen gets", () => {
     ["Duo, closed", 466, 678, "phone"],
     ["Duo, open", 951, 669, "spread"],
     ["Duo, open, the smaller published size", 890, 626, "spread"],
-    ["Duo, open and turned upright", 669, 951, "phone"],
+    ["Duo, open and turned upright", 669, 951, "spread"],
+    ["Duo, upright, the smaller published size", 626, 890, "spread"],
+    ["iPad mini, portrait", 744, 1133, "phone"],
     ["Duo, half of a split screen", 475, 669, "phone"],
     ["iPad mini, landscape", 1133, 744, "desktop"],
     ['iPad 11", landscape', 1180, 820, "desktop"],
@@ -79,7 +81,7 @@ describe("the CSS asks the same question", () => {
   it("the spread's block opens on SPREAD_QUERY's terms", () => {
     const phone = css.find(([f]) => f.endsWith("phone.css"))![1];
     const block = phone.match(/@media ([^{]*min-height: 501px[^{]*?) \{/)![1];
-    const terms = (q: string) => q.split(" and ").sort();
+    const terms = (q: string) => q.split(", ").map((alt) => alt.split(" and ").sort());
     expect(terms(block)).toEqual(terms(SPREAD_QUERY));
   });
 });

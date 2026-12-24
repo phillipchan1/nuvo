@@ -156,7 +156,7 @@ export default function Sheet({
     if (spread) {
       // A page, not a drawer: it leaves the way it came, and quickly.
       sheet.style.transition = "transform var(--d-base) var(--ease-out), opacity var(--d-base) var(--ease-out)";
-      sheet.style.transform = "translateX(24px)";
+      sheet.style.transform = "var(--page-from, translateX(24px))";
       sheet.style.opacity = "0";
     } else {
       sheet.style.transform = "translateY(110%)";
@@ -311,6 +311,7 @@ export default function Sheet({
         ref={sheetRef}
         role="dialog"
         aria-modal={!beside}
+        data-keys={kbInset ? "" : undefined}
         aria-labelledby={title != null ? titleId : undefined}
         tabIndex={-1}
         // dvh, not vh: with iOS Safari's toolbars shown, 100vh is taller than

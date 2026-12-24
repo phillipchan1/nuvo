@@ -56,6 +56,7 @@ import TimeZoneChip from "../TimeZoneChip";
 import WeatherIcon from "../WeatherIcon";
 import type { indexWeather } from "../../hooks/useWeather";
 import { at, buildDayPlan, dayKey, loadDots, type DayCtx, type DayPlan } from "./dayPlan";
+import { toDateISO } from "../../lib/dates";
 import { prefersReducedMotion } from "./TimePager";
 
 /** The five faces of the mobile Calendar. `schedule` is the agenda (List). */
@@ -390,6 +391,7 @@ export const DayCell = memo(function DayCell({
       }`}
       aria-current={isToday ? "date" : undefined}
       aria-pressed={selected}
+      data-day={toDateISO(date)}
       data-square={square ? "" : undefined}
       data-dim={dim ? "" : undefined}
       className="ph-day"

@@ -61,12 +61,12 @@ On every push to `master` (and manual **Run workflow**):
    re-run of a commit that already shipped; the normal per-commit case is a
    no-op and iOS stays numbered identically to desktop.
 3. `npm ci` → `tauri ios init --ci` (regenerate `gen/apple/`).
-4. `scripts/ios-postinit.sh` — encryption export flag, deep-link URL scheme,
+4. `scripts/ios-postinit.sh` — encryption export flag, deep-link URL scheme, scene manifest,
    **Nuvo app icons** (copies `src-tauri/icons/ios/` over Tauri's default catalog).
 5. `tauri ios build --export-method app-store-connect` — signed IPA.
 6. `xcrun altool --upload-app` → App Store Connect → TestFlight.
 
-~15–20 min on `macos-latest`. Concurrency group `ios-testflight` — newer
+~15–20 min on the `xcode-27` runner image (§ iPhone Duo). Concurrency group `ios-testflight` — newer
 builds cancel in-progress ones.
 
 ### One-time setup checklist
@@ -442,7 +442,9 @@ step) at `app-icon.svg` directly.
 |---|---|
 | Workflow fails at signing | Check `APPLE_TEAM_ID`; try manual `IOS_*` secrets |
 | "No profiles for day.nuvo.app" | Create App Store provisioning profile; wait for App ID propagation |
-| Upload rejected (SDK too old) | Bump `runs-on:` to `macos-26` in `ios-release.yml` |
+| Upload rejected or ITMS-90725 (SDK too old) | Point `runs-on:` in `ios-release.yml` at an image whose **default** Xcode ships the SDK Apple wants; the table is in `actions/runner-images`, `images/macos/*-Readme.md`. Then run it in a simulator before merging: a new SDK can end the app at launch while the build and upload stay green |
+| App is black or dies at launch, only when built with Xcode 27 | The scene manifest is missing or tao is too old — § iPhone Duo |
+| `Undefined symbols: _init_plugin_nuvo_…, _register_plugin` under Xcode 27 | swift-rs needs `llvm-objcopy`. CI installs it (`components: llvm-tools`); on a Mac run `rustup component add llvm-tools`, then `cargo clean` the plugin crates, because the bad objects are cached |
 | Build not in TestFlight | App Store Connect → Activity; check email for compliance questions |
 | Wrong icon in TestFlight (Tauri circles) | Run `npm run tauri:icon`; ensure `ios-postinit.sh` copies `icons/ios/` |
 | Upload fails: "Invalid large app icon...alpha channel" (90717) | An `icons/ios/*.png` was committed without going through `npm run tauri:icon` (which renders alpha-free via `gen-ios-icons.sh`). Rerun it and recommit; `ios-postinit.sh` now fails the build before upload if this regresses. |
@@ -473,24 +475,29 @@ step) at `app-icon.svg` directly.
 
 ## iPhone Duo
 
-The layout is done (D-265, `useSpread`). The native app can't show it yet: iOS runs an app built with
-an older SDK scaled down on the inner display, and only the **iOS 27.1 SDK** lets it reach the edges.
-CI builds with Xcode 26.6 (`macos-26` image, checked 2026-12-21).
+The native app fills the inner display with the two-page layout (D-265, `useSpread`). Three things make
+that true and **they only work together**. With the last one alone, the app builds, uploads to TestFlight
+and dies at launch. `tests/ios-scene-manifest.test.ts` holds the set.
 
-**Don't just bump Xcode.** The iOS 27 SDK ends an app at launch unless it adopts the UIScene lifecycle,
-and `tao` 0.35.3 (our Tauri 2.11.2) crashes when it tries. In order:
+1. **tao 0.38+**, which is Tauri 2.13+ (`src-tauri/Cargo.toml`). Before 0.36 tao crashed adopting scenes;
+   before 0.38 it dropped the `nuvo://` link a cold launch was opened with, so a widget would open the
+   app and nothing else.
+2. **`UIApplicationSceneManifest`** in Info.plist, from `scripts/ios-postinit.sh`, naming tao's own
+   `TaoSceneDelegate`. Without it the app starts and stays black (seen on the simulator).
+3. **The iOS 27.1 SDK or later.** iOS runs an app built with anything older scaled down on the inner
+   display. The release job uses GitHub's `xcode-27` image (default Xcode 27.1) and stops below 27.1.
 
-1. Tauri 2.12+ (`tao` 0.37+), with `tauri-plugin-opener` and its npm twin released from their 2.5 hold.
-2. `UIApplicationSceneManifest` in Info.plist, from `scripts/ios-postinit.sh`.
-3. The release job on Xcode 27.1 or later.
-4. In the Duo simulator: launches; fills the inner display; `env(safe-area-inset-*)` is non-zero on the
-   side the system controls sit; opening and closing keeps an open task; an ordinary iPhone still
-   doesn't rotate. Apple says the inner display ignores the portrait lock, which is what we want, but
-   its talks contradict each other on it: look, don't assume.
+Still open upstream: tao panics if anything calls `current_monitor()` or `available_monitors()` while the
+phone is open (tauri-apps/tao#1373). Nuvo calls neither on iOS. Don't start.
+
+Seen on the iOS 27.3 simulators, 2026-12-21, in release builds: the app launches folded and open, fills
+the inner display, and keeps an open task through closed, half-open and open. The portrait lock doesn't
+stop the inner display's landscape, and an ordinary iPhone still doesn't rotate. **Not seen on a real Duo.**
 
 **The camera and clock run down the right edge**, folded and open, and an installed web app draws under
 them. So a full-screen phone surface clears its sides as well as its top: `.ph-shell`, `.ph-scrim`,
 `.ph-overlay`, `.f-flow`, or `.ph-inset` on a new one. Seen on the iOS 27.3 Duo simulator 2026-12-21, in
 Safari and from the Home Screen. In Safari the insets read 0, so check from the Home Screen.
 
-Sources: Apple's tech talk *Prepare your app for iPhone Duo* (111461); tauri-apps/tao#1244, #1245, #1340.
+Sources: Apple's tech talk *Prepare your app for iPhone Duo* (111461); tauri-apps/tao#1244, #1245, #1340, #1376;
+tauri-apps/tauri#15719.

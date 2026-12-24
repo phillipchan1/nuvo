@@ -98,6 +98,24 @@ for o in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
   i=$((i + 1))
 done
 
+# UIScene lifecycle, which the iOS 27 SDK requires; only an app built with 27.1+
+# may fill an iPhone Duo's inner display. Without this the app starts and stays
+# black. The delegate is named statically because an empty UISceneConfigurations
+# is reported to end the app at launch on a device (tauri-apps/tauri#15719), and
+# the class must be tao's own: `TaoSceneDelegate`. One window: Nuvo has nothing
+# to show in a second scene.
+# Needs tao 0.38+ (src-tauri/Cargo.toml). tests/ios-scene-manifest.test.ts.
+SCENE=":UIApplicationSceneManifest"
+ROLE="${SCENE}:UISceneConfigurations:UIWindowSceneSessionRoleApplication"
+/usr/libexec/PlistBuddy -c "Delete ${SCENE}" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add ${SCENE} dict" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${SCENE}:UIApplicationSupportsMultipleScenes bool false" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${SCENE}:UISceneConfigurations dict" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${ROLE} array" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${ROLE}:0 dict" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${ROLE}:0:UISceneConfigurationName string Nuvo" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add ${ROLE}:0:UISceneDelegateClassName string TaoSceneDelegate" "$PLIST"
+
 # `tauri ios init` emits Tauri's default asset catalog; overlay the Nuvo icons
 # generated from src-tauri/app-icon.svg (npm run tauri:icon).
 ICON_SRC="${ROOT}/src-tauri/icons/ios"

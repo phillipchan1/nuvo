@@ -70,7 +70,13 @@ jobs:
     concurrency:
       group: ios-testflight
       cancel-in-progress: true
-    runs-on: macos-latest
+    # The xcode-27 image, not macos-latest (Xcode 26.x). Only an app built with
+    # the iOS 27.1 SDK fills an iPhone Duo's inner display, and App Store Connect
+    # requires the iOS 27 SDK from April 2027 (ITMS-90725). Its default Xcode is
+    # used as-is; ios-init fails below 27.1. Never move this without the tao
+    # and scene-manifest halves: that app is ended at launch (docs/ios-releases.md
+    # § iPhone Duo).
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - id: checkout
@@ -90,12 +96,19 @@ jobs:
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           targets: aarch64-apple-ios
+          # swift-rs re-exports the plugins' @_cdecl symbols with llvm-objcopy
+          # under Xcode 27; without it the app fails to link on
+          # _init_plugin_nuvo_* and _register_plugin.
+          components: llvm-tools
 
       - id: cache-rust
         name: Cache Rust build
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "src-tauri -> target"
+          # The key doesn't see the Xcode version, and objects built against the
+          # iOS 26 SDK must not be linked into this one.
+          key: xcode-27
 
       - id: install
         name: Install dependencies
@@ -182,6 +195,12 @@ jobs:
           set -euo pipefail
           if [ -z "${APPLE_DEVELOPMENT_TEAM:-}" ]; then
             echo "::error::Missing APPLE_TEAM_ID secret. See docs/ios-releases.md."
+            exit 1
+          fi
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $SDK"
+          if [ "$(printf '27.1\n%s\n' "$SDK" | sort -V | head -1)" != "27.1" ]; then
+            echo "::error::iOS SDK $SDK is older than 27.1 — the app would run scaled down on an iPhone Duo. Check the runner image's default Xcode."
             exit 1
           fi
           npm run tauri ios init -- --ci

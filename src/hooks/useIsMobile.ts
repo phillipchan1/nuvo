@@ -19,9 +19,14 @@ const HELD = "(max-width: 1023px) and (max-height: 743px) and (orientation: land
  *  `tests/phone-spread.test.tsx` fails when one of them says something else. */
 export const PHONE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (${HELD})`;
 
-/** A phone held open: room for two pages side by side (D-265). Never a sideways
- *  iPhone — at ~400px tall a second page is a letterbox. */
-export const SPREAD_QUERY = `(min-width: ${MOBILE_BREAKPOINT}px) and (min-height: 501px) and ${HELD}`;
+// Turned upright (669×951) the fold runs across, so the pages stack. Narrower than
+// the smallest iPad upright (744), wider and squarer than any folded phone.
+const UPRIGHT =
+  "(min-width: 600px) and (max-width: 743px) and (min-height: 700px) and (max-height: 1023px) and (orientation: portrait) and (pointer: coarse)";
+
+/** A phone held open: room for two pages, side by side or stacked (D-265, D-266).
+ *  Never a sideways iPhone — at ~400px tall a second page is a letterbox. */
+export const SPREAD_QUERY = `(min-width: ${MOBILE_BREAKPOINT}px) and (min-height: 501px) and ${HELD}, ${UPRIGHT}`;
 
 function read(query: string): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
