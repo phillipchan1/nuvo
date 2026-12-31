@@ -68,6 +68,19 @@ export function undoCoalesceWindowMs() {
   return COALESCE_MS;
 }
 
+/** How long an act stays undoable (D-267). The stack lives as long as the app
+ *  does, and the desktop app stays open for days. */
+export const UNDO_TTL_MS = 10 * 60_000;
+
+/**
+ * Is this act too old to take back? Past the TTL, or made on an earlier day: a
+ * snapshot from before midnight holds yesterday's dates, and rollover has
+ * already moved on from them. Wall-clock on purpose, so sleep counts.
+ */
+export function undoExpired(at: number, now: number): boolean {
+  return now - at > UNDO_TTL_MS || new Date(at).toDateString() !== new Date(now).toDateString();
+}
+
 /** Full toast / stack label. */
 export function undoLabel(
   kind: keyof typeof TASK_UNDO_DEFAULT,

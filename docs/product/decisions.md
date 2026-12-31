@@ -10368,3 +10368,19 @@ no third shell. Four no's: no pool, no name, no data dependence.
 *Status: built 2026-12-24 on `claude/duo-unfolded`, checked in touch-emulated Chromium at 951×669,
 669×951, 626×890, 466×678 and 393×852. **Not yet felt on a Duo or in WebKit**, which is where a held
 finger behaves most differently. The App Store app shows none of it until the iOS 27 build ships.*
+
+**D-267 · 2026-12-31 · An undo expires after ten minutes, or at midnight.**
+*(Asked by the operator, who found cleared tasks back in Today and was "concerned about the inbox
+rules".)* D-067's stack had no age limit and the desktop app stays open for days. On Dec 30 an undo
+reversed a ten-task Inbox move made on Dec 25: the rows got their Dec 25 date back, showed in neither
+Inbox nor Today, and the next rollover carried them into Today.
+
+→ **⌘Z, ⇧⌘Z and the toast's Undo all refuse an act older than ten minutes or made on an earlier
+day**, and say so ("Too old to undo"). One rule, `undoExpired` in `lib/undoTiers.ts`. A redo's
+ten minutes start when the act was undone.
+→ **The Inbox rule didn't change:** an Inbox task has no date, so rollover never touches it.
+
+**Anchor.** Protects **P3** (nothing moves behind your back). No pool, no name, no data dependence.
+*Rejected:* keeping the stack and warning before an old undo (a question nobody can answer about an
+act they've forgotten).
+*Status: shipped 2026-12-31.*

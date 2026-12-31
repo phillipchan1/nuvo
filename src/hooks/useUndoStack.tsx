@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { undoCoalesceWindowMs, type UndoTier } from "../lib/undoTiers";
+import { undoCoalesceWindowMs, undoExpired, type UndoTier } from "../lib/undoTiers";
 
 const MAX_STACK = 30;
 const TOAST_MS = 6000;
 const CONFIRM_MS = 2000;
+
+const sayTooOld = () => toast("Too old to undo", { duration: CONFIRM_MS });
 
 export interface RecordUndoInput {
   /** Full toast / stack label, e.g. "Marked done — Call David". */
@@ -101,6 +103,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           const idx = stackRef.current.findIndex((e) => e.id === entry.id);
           if (idx < 0) return;
           const [removed] = stackRef.current.splice(idx, 1);
+          // A toast can outlive its six seconds: its timer stops while the
+          // window is hidden.
+          if (undoExpired(removed.at, Date.now())) {
+            sayTooOld();
+            return;
+          }
           undoingRef.current = true;
           try {
             void Promise.resolve(removed.undo()).finally(() => {
@@ -125,6 +133,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       }
       if (idx < 0 || !stack.length) return;
       const [entry] = stack.splice(idx, 1);
+      const now = Date.now();
+      if (undoExpired(entry.at, now)) {
+        // Everything beneath it is older still.
+        for (const old of [entry, ...stack.splice(0, idx)]) dismissToast(old);
+        sayTooOld();
+        return;
+      }
+      entry.at = now; // the redo's clock starts when it was undone
       if (entry.redo) {
         redoRef.current.push(entry);
         while (redoRef.current.length > MAX_STACK) redoRef.current.shift();
@@ -155,6 +171,13 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const performRedo = useCallback(() => {
     const entry = redoRef.current.pop();
     if (!entry?.redo) return;
+    const now = Date.now();
+    if (undoExpired(entry.at, now)) {
+      redoRef.current = [];
+      toast("Too old to redo", { duration: CONFIRM_MS });
+      return;
+    }
+    entry.at = now;
     undoingRef.current = true;
     try {
       void Promise.resolve(entry.redo()).finally(() => {
@@ -258,8 +281,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       recordUndo,
       performUndo,
       performRedo,
-      canUndo: () => stackRef.current.length > 0,
-      canRedo: () => redoRef.current.length > 0,
+      canUndo: () => {
+        const top = stackRef.current[stackRef.current.length - 1];
+        return Boolean(top && !undoExpired(top.at, Date.now()));
+      },
+      canRedo: () => {
+        const top = redoRef.current[redoRef.current.length - 1];
+        return Boolean(top && !undoExpired(top.at, Date.now()));
+      },
     }),
     [recordUndo, performUndo, performRedo],
   );
