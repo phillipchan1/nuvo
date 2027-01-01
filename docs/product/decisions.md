@@ -9645,8 +9645,8 @@ own at whatever minute the last one had ended.)*
 
 → **Polls snap to a 30-minute clock (:00 and :30).** `nextSyncAt` (`worker/src/google/owned.ts`), used
 by `markSyncResult` for every provider, rounds `now + interval` to the nearest point of
-`WAKE_GRID_MS` (`cronGate.ts`); intervals under 30 min use a 10-min grid, whose points include :00 and
-:30. The gate already wakes `CAL_PULL_MS` early and claims everything due by then (D-239), so every
+`WAKE_GRID_MS` (`cronGate.ts`). **D-268 retired the 10-min grid:** every provider now uses the 30-min
+clock (Google watched or not, M365, iCloud, ICS). The gate already wakes `CAL_PULL_MS` early and claims everything due by then (D-239), so every
 account on a grid point is polled in one wake. → **The full run joins it:** `nextFullRunAt` puts the
 backstop on the minute the gate wakes for a grid point, inside the 60-min cap, instead of a cap after
 the last one. Nothing else about the gate changes; pokes still wake it at once.
@@ -9666,8 +9666,8 @@ reminder and calendar jobs a second time against production Neon (its `DATABASE_
 empty list did not remove them, a full `wrangler deploy --env preview` did). A preview must never
 inherit crons while it reads production. Built on `ship/status-lines`. Pinned in `worker/src/cronGate.check.ts` ("The shared
 wake clock": every phase of a 30-min account lands on :00/:30 within 15–45 min; once aligned it stays
-30 min even when pulled 5 min early or run 90 s late; short intervals sit on the 10-min grid past the
-next look; the full run lands on a wake minute inside the cap).*
+30 min even when pulled 5 min early or run 90 s late; the full run lands on a wake minute inside the cap).
+**D-268** (2027-01-01) dropped the 10-min grid and the `*/10` Notion cron — see below.*
 
 ---
 
@@ -10082,7 +10082,7 @@ the P16 failure showing.
   keyed by user — so finishing, deleting or disconnecting never brings it back.
 - **One-way, in both directions.** Ticking it in Nuvo doesn't touch Notion; closing it in Notion
   doesn't touch Nuvo (the copy is yours — the P12 mitigation). Writeback stays open.
-- Polled every 10 minutes (`*/10 * * * *`, `notion-poll`); switching a database on pulls at once.
+- Polled on the 30-minute wake clock (D-268; was every 10 minutes). Switching a database on pulls at once.
   At most 50 new per source per run.
 
 **Anchor.** Closes toward **W1** (the demand side of the week), **A3**, **A1**. Strains **P16**
@@ -10384,3 +10384,45 @@ ten minutes start when the act was undone.
 *Rejected:* keeping the stack and warning before an old undo (a question nobody can answer about an
 act they've forgotten).
 *Status: shipped 2026-12-31.*
+
+**D-268 · 2027-01-01 · Background work shares one 30-minute wake, so Neon can suspend.**
+*(Follow-up to D-239 / D-247. Production `ep-noisy-tooth-ar6i2wxm` never suspended after 25 Nov;
+December was 193.5 CU-h, ~6.0–7.1 CU-h/day at 0.25 CU. Eight hours of Worker logs: the longest
+gap between DB-touching events was 4.89 minutes — just under Neon's 5-minute suspend. Four
+causes, repeating every 10 minutes: (1) the Notion `*/10` cron queried `task_sources` even with
+no sources connected; (2) every non-minute cron poked CronGate `{ all, calendar }`, so the next
+minute always re-planned; (3) unwatched Google/M365 polled every 600 s and iCloud every 900 s,
+on a 10-minute grid; (4) the queue consumer poked `calendar: true` after every poll. Hyperdrive
+is not the cause — Dayspring uses it and still sleeps.)*
+
+→ **Open SQL only when a job needs it.** The gated minute tick already did. Non-minute crons
+poke through `scheduledGatePoke`: rollover → `{ all }`; google-renew / resubscribe →
+`{ calendar }`; github / prune / purge / trim / Notion → nothing.
+
+→ **Notion rides the minute tick.** CronGate holds `hasNotion` / `notionNext` (not Neon). A
+fresh DO fail-opens and polls once; zero sources → `hasNotion = false` and the poll never
+opens SQL again until a connect poke (`/notion`, `/notion-oauth`). With sources, the poll
+lands on `nextGridWakeAt` — the same :25/:55 minute the gate claims that grid point's
+calendars — so it does not sit five minutes after the cluster and eat the suspend window.
+The `*/10` Cloudflare cron is gone. HTTP `/api/cron/notion-poll` still works.
+
+→ **Every background calendar poll is 30 minutes, on the wake clock.** Unwatched Google and
+M365 were 600 s, iCloud 900 s; they now share `WAKE_GRID_MS` with ICS. `claimDueAccounts`
+still writes `now() + interval` as a lease; `markSyncResult` overwrites it with `nextSyncAt`
+(grid-aligned). The queue consumer reports that time (`gateReport({ calendar: { next } })`)
+instead of poking `calendar: true`. In-app Refresh, Google push (watch channels), and
+user-initiated writes stay immediate.
+
+Reminders and push still fire in the minute they are due. The gate wakes Neon only then.
+
+What it costs: an unwatched Google / iCloud / M365 change made outside Nuvo can take up to
+45 minutes to appear on a closed app (15–45 until the next grid point; 30 once aligned).
+Google with live watch channels still pushes every change. A missed Notion connect poke
+means no poll until the next connect write (Settings sync is immediate). Strains **P7**
+the same way D-247 did, a bit more for CalDAV. No ledger row (cost), no user-facing name,
+no schema change.
+
+*Status: built 2027-01-01 on `cursor/neon-idle-cron-e40f`. Pinned in `worker/src/cronGate.check.ts`
+(zero-source Notion poll opens no SQL; non-minute crons do not blanket-poke; background polls
+on the 30-min grid while Refresh stays incremental; a reminder due at minute M still fires at
+M; claim lease is overwritten onto the grid). Not deployed.*

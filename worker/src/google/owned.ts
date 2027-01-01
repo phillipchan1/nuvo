@@ -328,34 +328,31 @@ export async function logSync(
 }
 
 /**
- * Background poll interval, seconds (D-239). Every poll wakes Neon, so these
- * are as long as each provider allows:
- *   google — 30 min while live watch channels push every change (the poll is
- *            only a fallback for a missed push), 10 min when they don't
- *   m365   — 10 min (no push wired)
- *   icloud — 15 min (CalDAV has no push)
+ * Background poll interval, seconds (D-239 / D-268). Every poll wakes Neon,
+ * so every provider shares the 30-minute wake clock:
+ *   google — 30 min (live watch channels still push every change; the poll
+ *            is only a fallback for a missed push, watched or not)
+ *   m365   — 30 min (no push wired)
+ *   icloud — 30 min (CalDAV has no push)
  *   ics    — 30 min (subscribed feeds; their publishers update rarely)
  * Failures back off exponentially from there, capped at a day. The in-app
- * Refresh still syncs at once.
+ * Refresh, Google push (watch channels), and user-initiated writes still
+ * sync at once.
  */
-export const GOOGLE_POLL_SECS = 600;
+export const GOOGLE_POLL_SECS = 1800;
 export const GOOGLE_WATCHED_POLL_SECS = 1800;
-const BASE_POLL_SECS: Record<string, number> = { m365: 600, icloud: 900, ics: 1800 };
-
-/** Below the shared grid, an interval snaps to this finer one (10 min) — whose points include :00 and :30. */
-const FINE_GRID_MS = 10 * 60_000;
+const BASE_POLL_SECS: Record<string, number> = { m365: 1800, icloud: 1800, ics: 1800 };
 
 /**
  * When an account polls next: about `secs` from now, snapped to the shared
- * wake clock (D-247) so every account's poll lands on the same few minutes of
- * the hour and Neon sleeps between them. Rounds to the nearest grid point, so
- * a 30-min poll comes 15–45 min later (once aligned, exactly 30); never so
+ * wake clock (D-247 / D-268) so every account's poll lands on :00 or :30
+ * and Neon sleeps between them. Rounds to the nearest grid point, so a
+ * 30-min poll comes 15–45 min later (once aligned, exactly 30); never so
  * soon that the gate's next look — pull window plus lease — claims it again.
  */
 export function nextSyncAt(nowMs: number, secs: number): number {
-  const grid = secs * 1000 >= WAKE_GRID_MS ? WAKE_GRID_MS : FINE_GRID_MS;
-  let at = Math.round((nowMs + secs * 1000) / grid) * grid;
-  while (at < nowMs + CAL_PULL_MS + LEASE_MS) at += grid;
+  let at = Math.round((nowMs + secs * 1000) / WAKE_GRID_MS) * WAKE_GRID_MS;
+  while (at < nowMs + CAL_PULL_MS + LEASE_MS) at += WAKE_GRID_MS;
   return at;
 }
 
@@ -406,8 +403,8 @@ export async function markSyncResult(sql: Sql, accountId: string, userId: string
 
 /**
  * Claim due Google accounts. The claim's `next_sync_at` is a lease at the
- * unwatched interval; the sync's `markSyncResult` then sets the real one
- * (longer when channels are live). `pullMs` also claims accounts due that
+ * 30-minute interval; the sync's `markSyncResult` then overwrites it with
+ * a grid-aligned time (D-268). `pullMs` also claims accounts due that
  * soon, so polls share one wake (D-239).
  */
 export async function claimDueGoogleAccounts(

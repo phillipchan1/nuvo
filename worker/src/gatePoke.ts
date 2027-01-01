@@ -21,7 +21,9 @@ const READ_ONLY_POSTS = [
 /** Connecting, reconnecting or syncing a calendar moves `next_sync_at`. */
 const CALENDAR_PATH = /^\/(api|functions\/v1)\/(google-(oauth|sync|webhook)|m365-(oauth|sync)|icloud-(connect|sync)|ics-(subscribe|sync)|calendar-refresh)$/;
 /** OAuth callbacks write the account on a GET redirect. */
-const OAUTH_CALLBACK = /^\/(api|functions\/v1)\/(google|m365)-oauth$/;
+const OAUTH_CALLBACK = /^\/(api|functions\/v1)\/(google|m365|notion)-oauth$/;
+/** Connecting Notion (OAuth or a /notion write) means a source exists. */
+const NOTION_PATH = /^\/(api|functions\/v1)\/notion(-oauth)?$/;
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -42,10 +44,11 @@ export function gatePokeFor(r: PokeInput): GatePoke | null {
   const method = r.method.toUpperCase();
   const writeMethod = WRITE_METHODS.has(method);
   const callback = method === "GET" && OAUTH_CALLBACK.test(r.path);
-  const calendar = (writeMethod && CALENDAR_PATH.test(r.path)) || callback;
+  const calendar = (writeMethod && CALENDAR_PATH.test(r.path)) || (callback && CALENDAR_PATH.test(r.path));
   const write = (writeMethod && !READ_ONLY_POSTS.some((re) => re.test(r.path))) || callback;
   if (!write) return null;
   const poke: GatePoke = r.user ? { users: [r.user] } : { all: true };
   if (calendar) poke.calendar = true;
+  if (NOTION_PATH.test(r.path)) poke.notion = true;
   return poke;
 }

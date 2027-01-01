@@ -12,7 +12,7 @@ databases on, and that is the whole configuration.
 
 1. Settings → **Apps & devices** → **Add** → **Notion** → **Connect**. Notion's own screen picks which pages Nuvo may see.
 2. Back in Settings → Apps & devices → **Notion** (D-258), every database Notion shared is listed, off. Switch on the ones
-   that count. Work arrives at once, then every 10 minutes.
+   that count. Work arrives at once, then every 30 minutes (the shared wake clock).
 3. If a database has several person fields, a select picks the one that means "assigned to".
    One with no person field can't be switched on, and says so.
 
@@ -26,7 +26,7 @@ databases on, and that is the whole configuration.
 | Schema reading (assignee, done, filter, title) — pure, tested | `worker/src/notion/feeds.ts`, `tests/notion-feeds.test.ts` |
 | OAuth, listing, sync, `/notion` actions, cron runner | `worker/src/notion/index.ts` |
 | Tables | `task_sources` (one row per workspace: sealed token, `me_id`, `feeds` JSONB), `task_source_items` (every page ever imported, keyed `user_id, kind, external_id`) in `worker/schema/neon.sql` |
-| Cron | `*/10 * * * *` → `notion-poll` (`cronJobs.ts`, `wrangler.jsonc`; post-flip only) |
+| Cron | Minute tick (`* * * * *`) when CronGate `hasNotion` (D-268). No Cloudflare `*/10`. HTTP `/api/cron/notion-poll` still works. A poll with no sources never opens SQL. With sources, it lands on the same :25/:55 wake as calendar claims. |
 | Client | `src/hooks/useNotion.ts`, `src/components/NotionPane.tsx`; `AppShell` / `MobileShell` reopen Settings → Apps & devices → Notion on `?notion=` |
 
 - **"Open"** = not in the status property's **last group** (Notion fixes groups as To-do →

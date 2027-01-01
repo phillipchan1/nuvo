@@ -14,6 +14,8 @@ import {
   MINUTE_CRON,
   runCronJob,
   runMinuteTick,
+  scheduledGatePoke,
+  scheduledMarkerPoke,
   type CalendarSyncMessage,
   type QueueBatch,
 } from "./cronJobs.ts";
@@ -695,12 +697,15 @@ async function scheduled(
       return;
     }
     await handleScheduled(event, env, (job) => runCronJob(job, env, open()));
-    // Daily jobs (rollover moves do_dates, google-renew moves channels,
-    // github-poll files tasks): re-plan everyone on the next minute, and every
-    // feed asks Neon once (D-245).
+    // Only jobs that can move reminder or calendar schedules poke the gate
+    // (D-268). A blanket `all` after Notion / github / prune kept Neon
+    // awake: the next minute always re-planned. The change marker still
+    // fires for jobs that wrote user-visible rows.
     if (cutoverFlipped(env.CUTOVER_FLIPPED)) {
-      await markerPoke(env, { all: true });
-      await gatePoke(env, { all: true, calendar: true });
+      const marker = scheduledMarkerPoke(event.cron);
+      if (marker) await markerPoke(env, marker);
+      const poke = scheduledGatePoke(event.cron);
+      if (poke) await gatePoke(env, poke);
     }
   } finally {
     const opened = sql as Sql | null;

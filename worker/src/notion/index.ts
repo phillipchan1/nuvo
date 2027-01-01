@@ -42,7 +42,8 @@ import {
 
 const API = "https://api.notion.com/v1";
 const VERSION = "2025-09-03";
-export const NOTION_POLL_CRON = "*/10 * * * *";
+/** HTTP `/api/cron/notion-poll` still works. There is no Cloudflare cron:
+ *  the minute tick runs this when CronGate says a source exists (D-268). */
 
 /** Per source per run. The rest arrive on the next tick — a first connect to a
  *  busy workspace shouldn't land three hundred rows in one go. */
