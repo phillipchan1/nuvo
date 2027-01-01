@@ -44,14 +44,13 @@
     "enabled": true
   },
   // Workers Paid. UTC, matching today's pg_cron. Same `* * * * *` tick runs
-  // calendar-dispatch (Queue fan-out) and push-dispatch. Both no-op until
-  // CUTOVER_FLIPPED. The minute trigger stays for calendar-dispatch: a due
-  // poll must be claimed that minute, and a 5–10 min tick would delay
-  // Google/Graph/CalDAV. CronGate (D-239) answers first — a quiet minute
-  // (no due poll, no due reminder) is one DO call and zero Neon queries,
-  // including the push-dispatch EXISTS (D-249). Without a gate, push-dispatch
-  // runs at most every 5 minutes and skips entirely while nobody is
-  // subscribed.
+  // calendar-dispatch (Queue fan-out), push-dispatch, and (when CronGate
+  // says a source exists) notion-poll. Both no-op until CUTOVER_FLIPPED.
+  // The minute trigger stays so a due reminder fires that minute. CronGate
+  // (D-239 / D-268) answers first — a quiet minute is one DO call and zero
+  // Neon queries. Background calendar polls and Notion share the 30-minute
+  // wake clock. Without a gate, push-dispatch runs at most every 5 minutes
+  // and skips entirely while nobody is subscribed.
   "triggers": {
     "crons": [
       "* * * * *",
@@ -59,7 +58,6 @@
       "5 8 * * *",
       "15 9 * * *",
       "20 9 * * *",
-      "*/10 * * * *",
       "0 10 * * SUN",
       "30 4 * * *",
       "0 4 * * *"

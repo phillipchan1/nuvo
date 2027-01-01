@@ -20,12 +20,21 @@ import {
   PUSH_HORIZON_MS,
   WAKE_GRID_MS,
   nextFullRunAt,
+  nextGridWakeAt,
 } from "./cronGate.ts";
 import { gatePokeFor } from "./gatePoke.ts";
-import { MINUTE_CRON, PUSH_UNGATED_EVERY_MINUTES, runMinuteTick, ungatedPushDue } from "./cronJobs.ts";
+import {
+  consumeCalendarSyncBatch,
+  MINUTE_CRON,
+  PUSH_UNGATED_EVERY_MINUTES,
+  runMinuteTick,
+  scheduledGatePoke,
+  ungatedPushDue,
+} from "./cronJobs.ts";
 import { markPushListingEmpty, resetWriteFreshnessForTests } from "./writeFreshness.ts";
 import { installPushFetchForTests, nextLookAt } from "./pushDispatch.ts";
-import { calendarSyncInterval, googleChannelsLive, nextSyncAt } from "./google/owned.ts";
+import { calendarSyncInterval, googleChannelsLive, markSyncResult, nextSyncAt } from "./google/owned.ts";
+import { claimDueAccounts } from "./calendar/store.ts";
 import type { Env } from "./env.ts";
 
 const fails: string[] = [];
@@ -39,13 +48,20 @@ function ok(cond: boolean, msg: string) {
 const T = Date.UTC(2026, 10, 16, 12, 0, 0);
 {
   const first = planTick(emptyGateState(), T);
-  ok(first.plan.push === "all" && first.plan.calendar, "fresh state runs everything");
-  const reported = applyReport(first.state, { push: { scope: "all", next: { u1: T + 10 * 60_000, u2: null } }, calendar: { next: T + 30 * 60_000 } }, T);
+  ok(first.plan.push === "all" && first.plan.calendar && first.plan.notion, "fresh state runs everything");
+  const reported = applyReport(first.state, { push: { scope: "all", next: { u1: T + 10 * 60_000, u2: null } }, calendar: { next: T + 30 * 60_000 }, notion: false }, T);
   ok(reported.pushAllAt === T + FULL_RUN_CAP_MS - CAL_PULL_MS, "a full run sets the next one on the wake clock, inside the cap");
   ok(reported.pushNext.u1 === T + 10 * 60_000 && !("u2" in reported.pushNext), "report keeps only accounts that can fire");
+  ok(reported.hasNotion === false, "a poll with no Notion sources records that");
 
   const quiet = planTick(reported, T + 60_000);
-  ok(quiet.plan.push === null && !quiet.plan.calendar, "nothing due → quiet minute");
+  ok(quiet.plan.push === null && !quiet.plan.calendar && !quiet.plan.notion, "nothing due → quiet minute");
+  ok(!planTick(reported, T + 30 * 60_000).plan.notion, "no Notion sources → poll stays skipped even on the 30-min wake");
+
+  const notionPoked = applyPoke(reported, { notion: true });
+  ok(notionPoked.hasNotion && notionPoked.notionNext === 0, "a Notion connect poke makes a poll due");
+  const afterNotionPoke = planTick(notionPoked, T + 2 * 60_000);
+  ok(afterNotionPoke.plan.notion && afterNotionPoke.plan.push === null && !afterNotionPoke.plan.calendar, "the next tick polls Notion after a connect poke, without a full re-plan");
 
   const poked = applyPoke(quiet.state, { users: ["u3"] });
   const afterPoke = planTick(poked, T + 2 * 60_000);
@@ -98,6 +114,8 @@ const T = Date.UTC(2026, 10, 16, 12, 0, 0);
   ok(JSON.stringify(p("POST", "/api/google-webhook", { user: null as never })) === '{"all":true,"calendar":true}', "unknown account → everyone");
   ok(p("POST", "/api/ics-subscribe")?.calendar === true, "connecting a calendar pokes the calendar side");
   ok(p("GET", "/api/google-oauth")?.calendar === true, "an OAuth callback (GET) pokes the calendar side");
+  ok(p("GET", "/api/notion-oauth")?.notion === true && p("GET", "/api/notion-oauth")?.calendar !== true, "Notion OAuth pokes Notion, not calendar");
+  ok(p("POST", "/api/notion")?.notion === true, "a Notion write pokes the Notion side");
   ok(p("GET", "/api/calendar-refresh") === null, "listing accounts does not poke");
 }
 
@@ -107,9 +125,9 @@ const T = Date.UTC(2026, 10, 16, 12, 0, 0);
   const expired = [{ id: "c", visible: true, channel_id: "x", channel_expires_at: new Date(T - 1).toISOString() }];
   ok(googleChannelsLive(live, T) && !googleChannelsLive(expired, T), "live channels need an unexpired channel per visible calendar");
   ok(!googleChannelsLive([{ id: "c", visible: true }], T), "no channel → not watched");
-  ok(calendarSyncInterval("google", 0, true) === 1800 && calendarSyncInterval("google", 0) === 600, "google: 30 min watched, 10 min not");
-  ok(calendarSyncInterval("icloud", 0) === 900 && calendarSyncInterval("ics", 0) === 1800, "icloud 15 min, ics 30 min");
-  ok(calendarSyncInterval("google", 9) === 600 * 32 && calendarSyncInterval("ics", 9) === 1800 * 32, "backoff stops doubling after five failures");
+  ok(calendarSyncInterval("google", 0, true) === 1800 && calendarSyncInterval("google", 0) === 1800, "google: 30 min watched or not");
+  ok(calendarSyncInterval("m365", 0) === 1800 && calendarSyncInterval("icloud", 0) === 1800 && calendarSyncInterval("ics", 0) === 1800, "m365, icloud and ics: 30 min");
+  ok(calendarSyncInterval("google", 9) === 1800 * 32 && calendarSyncInterval("ics", 9) === 1800 * 32, "backoff stops doubling after five failures");
   ok(CAL_PULL_MS < calendarSyncInterval("google", 0) * 1000, "pull window is shorter than the shortest claim lease");
 }
 
@@ -134,16 +152,23 @@ const T = Date.UTC(2026, 10, 16, 12, 0, 0);
   const aligned = T + 30 * MIN;
   ok(nextSyncAt(aligned - CAL_PULL_MS, 1800) === aligned + 30 * MIN, "a poll pulled 5 min early still lands on the next grid point");
   ok(nextSyncAt(aligned + 90_000, 1800) === aligned + 30 * MIN, "a poll that ran 90s late still lands on the next grid point");
-  // Short intervals use the 10-min grid, whose points include :00 and :30, and are never re-claimed at once.
-  for (const secs of [600, 900, 1200]) {
-    for (let off = 0; off < 10 * MIN; off += 53_000) {
+  // Unwatched Google / M365 / iCloud were 10–15 min; they now share the 30-min clock (D-268).
+  for (const secs of [1800, 3600]) {
+    for (let off = 0; off < WAKE_GRID_MS; off += 53_000) {
       const now = T + off;
       const at = nextSyncAt(now, secs);
-      ok(onGrid(at, 10 * MIN) && at >= now + CAL_PULL_MS + LEASE_MS && at - now <= secs * 1000 + 10 * MIN, `${secs}s poll on the 10-min grid, past the next look (phase ${off / 1000}s)`);
+      ok(onGrid(at, WAKE_GRID_MS) && at >= now + CAL_PULL_MS + LEASE_MS, `${secs}s poll on the 30-min grid, past the next look (phase ${off / 1000}s)`);
     }
   }
   // Backoff keeps the clock too.
   ok(onGrid(nextSyncAt(T + 7 * MIN, 1800 * 32), WAKE_GRID_MS), "a backed-off account still polls on the clock");
+  // Notion's next wake is the same minute the gate claims that grid point's calendars.
+  for (let off = 0; off < 2 * WAKE_GRID_MS; off += 7 * MIN + 13_000) {
+    const now = T + off;
+    const at = nextGridWakeAt(now);
+    ok(onGrid(at + CAL_PULL_MS, WAKE_GRID_MS), `Notion wake on the calendar cluster (now +${off / MIN}m)`);
+    ok(at > now + LEASE_MS && at - now <= WAKE_GRID_MS + LEASE_MS, `Notion wake is the coming grid pull, past the lease (now +${off / MIN}m)`);
+  }
 }
 
 // ── Wiring ──────────────────────────────────────────────────────────────────
@@ -156,9 +181,27 @@ const T = Date.UTC(2026, 10, 16, 12, 0, 0);
     ok(poke >= 0 && poke < close, `pokeGate wraps ${prefix} outside closeIo`);
   }
   ok(/export \{ CronGate, SyncMarker \}/.test(index), "index.ts exports the Durable Object classes");
+  ok(/scheduledGatePoke/.test(index) && /scheduledMarkerPoke/.test(index), "non-minute crons poke through scheduledGatePoke / scheduledMarkerPoke");
+  ok(!/gatePoke\(env, \{ all: true, calendar: true \}\)/.test(index), "non-minute crons no longer blanket-poke all+calendar");
   const wrangler = readFileSync(join(here, "..", "..", "wrangler.jsonc"), "utf8");
   ok((wrangler.match(/"name": "CRON_GATE", "class_name": "CronGate"/g) ?? []).length === 2, "CRON_GATE bound in production and preview");
   ok(/"new_sqlite_classes": \["CronGate"\]/.test(wrangler), "CronGate has a SQLite migration");
+  ok(!/"\*\/10 \* \* \* \*"/.test(wrangler), "wrangler no longer schedules a 10-minute Notion cron");
+  const cronJobsSrc = readFileSync(join(here, "cronJobs.ts"), "utf8");
+  const consumeSrc = cronJobsSrc.slice(
+    cronJobsSrc.indexOf("export async function consumeCalendarSyncBatch"),
+    cronJobsSrc.indexOf("export async function handleCron"),
+  );
+  ok(/gateReport\(env, \{ calendar: \{ next \} \}/.test(consumeSrc), "queue consume reports the real next_sync_at");
+  ok(!/gatePoke\([^;]*calendar:\s*true/.test(consumeSrc), "queue consume does not poke calendar: true");
+  ok(scheduledGatePoke("5 7 * * *")?.all === true && !scheduledGatePoke("5 7 * * *")?.calendar, "rollover pokes a reminder re-plan only");
+  ok(scheduledGatePoke("15 9 * * *")?.calendar === true && !scheduledGatePoke("15 9 * * *")?.all, "google-renew pokes calendar, not everyone");
+  ok(scheduledGatePoke("20 9 * * *") === null, "github-poll does not force a re-plan");
+  ok(scheduledGatePoke("0 4 * * *") === null && scheduledGatePoke("30 4 * * *") === null && scheduledGatePoke("0 10 * * SUN") === null, "purge / prune / trim do not force a re-plan");
+  const refresh = readFileSync(join(here, "google/refresh.ts"), "utf8");
+  ok(/mode: fullSync \? "full" : "incremental"/.test(refresh) && !/claimDue/.test(refresh), "in-app Refresh syncs immediately, not via next_sync_at");
+  const webhook = readFileSync(join(here, "google/webhook.ts"), "utf8");
+  ok(/mode: "incremental"/.test(webhook), "Google push still syncs immediately");
 }
 
 // ── A real minute tick on PGlite ────────────────────────────────────────────
@@ -257,11 +300,13 @@ const tick = async (atMs: number) => {
 
 const first = await tick(now0);
 ok(first.opened === 1 && first.statements > 0, "first tick (fresh gate) runs everything");
+ok(first.out.find((r) => r.job === "notion-poll")?.skipped !== true, "first tick polls Notion to learn whether sources exist");
 ok(sent.length === 0, "first tick: no calendar due yet, nothing enqueued");
 const s1 = await gateState(env);
 ok(s1 != null && Math.abs((s1.pushNext[A] ?? 0) - (now0 + 15 * 60_000 + 30_000)) < 2000, `gate holds A's next reminder (${s1 && s1.pushNext[A] - now0})`);
 ok(s1 != null && !(B in s1.pushNext), "B has no device: the gate does not watch it");
 ok(s1 != null && s1.calNext > now0 + 39 * 60_000, "gate holds the calendar's next sync");
+ok(s1 != null && s1.hasNotion === false, "first tick found no Notion sources");
 
 let quietMinutes = 0;
 let quietStatements = 0;
@@ -279,8 +324,11 @@ ok(
 
 const fire = await tick(now0 + 16 * 60_000);
 ok(fire.statements > 0, "the reminder's minute runs push-dispatch");
+ok(fire.opened === 1, "a reminder due at minute M opens the DB that minute");
 ok(posts.length === 1 && posts[0] === "https://push.example.test/user-a", `A's reminder was sent on time (${posts.length})`);
+ok(fire.out.find((r) => r.job === "push-dispatch")?.skipped !== true, "a reminder due at minute M still fires at M");
 ok(fire.out.find((r) => r.job === "calendar-dispatch")?.skipped === true, "calendar stays asleep on the reminder's minute");
+ok(fire.out.find((r) => r.job === "notion-poll")?.skipped === true, "no-sources Notion poll stays skipped on the reminder's minute");
 
 const after = await tick(now0 + 17 * 60_000);
 ok(after.statements === 0, "quiet again after the reminder");
@@ -322,6 +370,46 @@ ok(s3 != null && s3.calNext >= realNow + 9 * 60_000, `after the claim the gate h
 const nextMinute = await tick(realNow + 61_000);
 ok(nextMinute.statements === 0, "the minute after a calendar wake is quiet");
 void bFire;
+
+// Claim writes a lease at now()+interval; markSyncResult overwrites it onto the 30-min grid (D-268).
+const dueAcc = (await db.query<{ id: string; user_id: string }>(
+  `SELECT id, user_id FROM calendar_accounts WHERE provider = 'google' AND NOT needs_reconnect LIMIT 1`,
+)).rows[0];
+ok(Boolean(dueAcc), "isolation seed has a google account");
+await db.query(`UPDATE calendar_accounts SET next_sync_at = now(), sync_failures = 0 WHERE id = $1`, [dueAcc.id]);
+const claimNow = Date.now();
+const claimed = await claimDueAccounts(sql, ["google"], 1, 0);
+ok(claimed.length === 1 && claimed[0].id === dueAcc.id, "claimDueAccounts takes the due google account");
+const leasedAt = Date.parse(String((await db.query<{ next_sync_at: string | Date }>(
+  `SELECT next_sync_at FROM calendar_accounts WHERE id = $1`,
+  [dueAcc.id],
+)).rows[0]?.next_sync_at));
+ok(Number.isFinite(leasedAt) && Math.abs(leasedAt - claimNow - 1800_000) < 20_000, "claim writes now() + 30 min, not the grid");
+await markSyncResult(sql, dueAcc.id, dueAcc.user_id, true);
+const markedAt = Date.parse(String((await db.query<{ next_sync_at: string | Date }>(
+  `SELECT next_sync_at FROM calendar_accounts WHERE id = $1`,
+  [dueAcc.id],
+)).rows[0]?.next_sync_at));
+ok(Number.isFinite(markedAt) && markedAt % WAKE_GRID_MS === 0, "markSyncResult overwrites the claim with a grid-aligned next_sync_at");
+ok(markedAt >= claimNow + CAL_PULL_MS + LEASE_MS, "the overwrite is past the gate's next look");
+
+// Queue consume reports that time instead of poking calendar: true.
+const consumeMsg = sent.find((m): m is { account_id: string; user_id: string; provider: string } =>
+  Boolean(m && typeof m === "object" && "account_id" in (m as object)),
+);
+ok(Boolean(consumeMsg), "the calendar wake enqueued at least one account");
+if (consumeMsg) {
+  await consumeCalendarSyncBatch(
+    { messages: [{ body: consumeMsg, ack() {}, retry() {} }] },
+    env,
+    sql,
+  );
+  const afterConsume = await gateState(env);
+  ok(afterConsume != null && afterConsume.calNext !== 0, "queue consume does not make calendar due (no calendar: true poke)");
+  ok(afterConsume != null && afterConsume.calNext > Date.now() + 5 * 60_000, "queue consume reports a next sync past the pull window");
+  const minuteAfterPoll = planTick(afterConsume!, Date.now() + 61_000);
+  ok(!minuteAfterPoll.plan.calendar, "the minute after a background poll does not re-claim calendars");
+}
 
 // No gate bound: calendar still runs (a due poll cannot wait). Push-dispatch
 // does not query Neon every minute — only every 5th, and not at all while a

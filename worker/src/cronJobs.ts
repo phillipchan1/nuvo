@@ -30,13 +30,13 @@ import { cutoverSkipBody, gateCron } from "./cutoverFlip.ts";
 import { closeSql, openSql, type Sql } from "./db.ts";
 import type { Env } from "./env.ts";
 import { runGithubPoll, runTrimSyncLog } from "./githubActivity.ts";
-import { NOTION_POLL_CRON, runNotionPoll } from "./notion/index.ts";
+import { runNotionPoll } from "./notion/index.ts";
 import { runIcloudContacts, runIcloudSync } from "./calendar/icloud.ts";
 import { runIcsSync } from "./calendar/icsFeed.ts";
 import { runM365Sync } from "./calendar/m365.ts";
 import { m365Enabled } from "./lib/ms.ts";
 import { claimDueAccounts, nextCalendarSyncAt } from "./calendar/store.ts";
-import { gatePlan, gatePoke, gateReport, isQuiet, type GateReport, type TickPlan } from "./cronGate.ts";
+import { gatePlan, gatePoke, gateReport, isQuiet, type GatePoke, type GateReport, type TickPlan } from "./cronGate.ts";
 import { markerPoke } from "./syncMarker.ts";
 import { runCalendarDispatch, runGoogleCronJob } from "./google/cron.ts";
 import { claimDueGoogleAccounts } from "./google/owned.ts";
@@ -89,17 +89,21 @@ export function ungatedPushDue(nowMs: number): boolean {
 export const CRON_BY_SCHEDULE: Record<string, readonly string[]> = {
   // Calendar-dispatch must tick every minute so a due Google/Graph/CalDAV
   // poll is claimed on that minute. CronGate answers first: a quiet minute
-  // (nothing due, nothing dirty) is one DO fetch and zero Neon queries —
-  // calendar-dispatch, the listing EXISTS, all of it (D-239 / D-249).
-  // Push-dispatch shares the trigger so we do not add a second Cloudflare
-  // cron. Without a gate it runs at most every PUSH_UNGATED_EVERY_MINUTES,
-  // and not at all while a previous listing found nobody to notify.
+  // (nothing due, nothing dirty, no Notion source) is one DO fetch and zero
+  // Neon queries — calendar-dispatch, Notion, the listing EXISTS, all of it
+  // (D-239 / D-249 / D-268). Push-dispatch shares the trigger so we do not
+  // add a second Cloudflare cron. Without a gate it runs at most every
+  // PUSH_UNGATED_EVERY_MINUTES, and not at all while a previous listing
+  // found nobody to notify. Notion without a gate is skipped here (HTTP
+  // `/api/cron/notion-poll` still works).
   "* * * * *": ["calendar-dispatch", "push-dispatch"],
   "5 7 * * *": ["rollover"],
   "5 8 * * *": ["rollover"],
   "15 9 * * *": ["google-renew"],
   "20 9 * * *": ["github-poll"],
-  [NOTION_POLL_CRON]: ["notion-poll"],
+  // Notion rides the minute tick (D-268): CronGate knows whether any source
+  // exists, so a poll with none never opens SQL, and a poll with sources
+  // lands on the same :25/:55 wake as calendar claims.
   "0 10 * * SUN": ["trim-sync-log"],
   "30 4 * * *": ["reminder-deliveries-prune"],
   "0 4 * * *": ["purge-trash"],
@@ -131,6 +135,28 @@ export function canonicalCronJob(name: string): string {
 
 export function jobsForSchedule(cron: string): readonly string[] {
   return CRON_BY_SCHEDULE[cron] ?? [];
+}
+
+/**
+ * Which CronGate poke a non-minute cron is allowed (D-268). A poke with
+ * `all` or `calendar` forces the next minute to open Neon; only jobs that
+ * can move reminder or calendar schedules may do that. Notion, github,
+ * prune, purge and trim do not.
+ */
+export function scheduledGatePoke(cron: string): GatePoke | null {
+  const jobs = jobsForSchedule(cron);
+  if (jobs.includes("rollover")) return { all: true };
+  if (jobs.includes("google-renew") || jobs.includes("google-resubscribe")) return { calendar: true };
+  return null;
+}
+
+/** Change-feed poke for a non-minute cron: only jobs that wrote user-visible rows. */
+export function scheduledMarkerPoke(cron: string): { all: true } | null {
+  const jobs = jobsForSchedule(cron);
+  if (jobs.some((j) => j === "rollover" || j === "github-poll" || j === "google-renew" || j === "google-resubscribe" || j === "purge-trash")) {
+    return { all: true };
+  }
+  return null;
 }
 
 function blocked(job: string): CronResult {
@@ -291,6 +317,7 @@ export async function runCronJob(job: string, env: Env, sql: Sql | null): Promis
   if (name === "notion-poll") {
     if (!sql) return blocked(name);
     const out = await runNotionPoll(sql, env);
+    await gateReport(env, { notion: out.sources > 0 }, Date.now());
     return { job: name, status: 200, stay_on_supabase: false, enqueued: out.added };
   }
   if (name === "trim-sync-log") {
@@ -318,14 +345,15 @@ export async function runCronJob(job: string, env: Env, sql: Sql | null): Promis
 }
 
 /**
- * The `* * * * *` tick behind the cron gate (D-239). Asks the gate first; a
- * quiet minute returns without opening SQL — Neon is never touched, so its
- * compute can suspend. Otherwise runs calendar-dispatch and / or
- * push-dispatch for exactly what the gate says is due, then reports when each
- * next needs a look. No gate (binding unset, DO error) → calendar-dispatch
- * still runs (a due poll cannot wait); push-dispatch runs at most every
- * PUSH_UNGATED_EVERY_MINUTES, and not at all while a listing found nobody
- * to notify. `openDb` is called at most once, and only when a job runs.
+ * The `* * * * *` tick behind the cron gate (D-239 / D-268). Asks the gate
+ * first; a quiet minute returns without opening SQL — Neon is never touched,
+ * so its compute can suspend. Otherwise runs calendar-dispatch, Notion, and
+ * / or push-dispatch for exactly what the gate says is due, then reports
+ * when each next needs a look. No gate (binding unset, DO error) →
+ * calendar-dispatch still runs (a due poll cannot wait); push-dispatch runs
+ * at most every PUSH_UNGATED_EVERY_MINUTES, and not at all while a listing
+ * found nobody to notify. Notion without a gate is skipped (HTTP cron still
+ * works). `openDb` is called at most once, and only when a job runs.
  */
 export async function runMinuteTick(
   env: Env,
@@ -342,6 +370,7 @@ export async function runMinuteTick(
     return [
       { job: "calendar-dispatch", status: 200, skipped: true, reason: "gate" },
       { job: "push-dispatch", status: 200, skipped: true, reason: "gate" },
+      { job: "notion-poll", status: 200, skipped: true, reason: "gate" },
     ];
   }
   let sql: Sql | null | undefined;
@@ -390,6 +419,26 @@ export async function runMinuteTick(
     out.push({ job: "calendar-dispatch", status: 200, skipped: true, reason: "gate" });
   }
 
+  const wantNotion = plan ? plan.notion : false;
+  if (wantNotion) {
+    try {
+      const s = db();
+      if (!s) {
+        out.push(blocked("notion-poll"));
+      } else {
+        const result = await runNotionPoll(s, env);
+        if (plan) report.notion = result.sources > 0;
+        if (result.added > 0) await markerPoke(env, { all: true });
+        out.push({ job: "notion-poll", status: 200, stay_on_supabase: false, enqueued: result.added });
+      }
+    } catch (err) {
+      console.error("[cron] notion-poll failed", err instanceof Error ? err.name : "error");
+      out.push({ job: "notion-poll", status: 500, ok: false, reason: "error" });
+    }
+  } else {
+    out.push({ job: "notion-poll", status: 200, skipped: true, reason: plan ? "gate" : "ungated" });
+  }
+
   const emptyCached = !plan && (await pushListingIsEmpty());
   const wantPush = plan ? Boolean(plan.push) : !emptyCached && ungatedPushDue(nowMs);
   if (wantPush) {
@@ -414,7 +463,7 @@ export async function runMinuteTick(
   }
 
   // A failed job reports nothing: its lease makes the gate try it next minute.
-  if (plan && (report.push || report.calendar)) await gateReport(env, report, nowMs);
+  if (plan && (report.push || report.calendar || typeof report.notion === "boolean")) await gateReport(env, report, nowMs);
   return out;
 }
 
@@ -508,11 +557,20 @@ export async function consumeCalendarSyncBatch(
       }
     }
   } finally {
-    if (closeOwned && sql) await closeSql(sql);
-    // Events moved: every feed of those accounts asks Neon again (D-245).
-    if (attempted.size) await markerPoke(env, { users: [...attempted] });
-    // Events moved (reminders) and next_sync_at moved (the next poll): tell the gate.
-    if (polled) await gatePoke(env, { users: [...synced], calendar: true });
+    try {
+      // Events moved: every feed of those accounts asks Neon again (D-245).
+      if (attempted.size) await markerPoke(env, { users: [...attempted] });
+      // Reminders may have moved with the events. next_sync_at was rewritten
+      // onto the 30-minute grid by markSyncResult — report that time so the
+      // next minute does not re-open Neon for a blanket calendar poke (D-268).
+      if (synced.size) await gatePoke(env, { users: [...synced] });
+      if (polled && sql) {
+        const next = await nextCalendarSyncAt(sql, ["google", ...otherCalendarProviders(env)]);
+        await gateReport(env, { calendar: { next } }, Date.now());
+      }
+    } finally {
+      if (closeOwned && sql) await closeSql(sql);
+    }
   }
   return n;
 }
@@ -589,7 +647,9 @@ export async function handleCron(c: Context<AppEnv>, jobName?: string): Promise<
   }
 
   if (name === "notion-poll") {
-    return json(await runNotionPoll(sql, c.env), 200, OPEN_CORS);
+    const out = await runNotionPoll(sql, c.env);
+    await gateReport(c.env, { notion: out.sources > 0 }, Date.now());
+    return json(out, 200, OPEN_CORS);
   }
 
   if (name === "trim-sync-log") {

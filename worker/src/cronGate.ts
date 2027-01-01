@@ -13,11 +13,14 @@
  *   pushDirty  — accounts a write has touched since their last run
  *   pushAllAt  — when everyone is re-planned regardless (the safety cap)
  *   calNext    — earliest calendar `next_sync_at`, as of the last look
+ *   hasNotion  — whether any Notion source exists (unknown on a fresh DO)
+ *   notionNext — next 30-minute-grid wake for a Notion poll, when hasNotion
  *
  * Writers "poke" it: every write request through the Worker (catch-all
- * middleware in index.ts), calendar syncs, inbound mail and the daily crons.
- * A writer that is missed is caught by the cap: everyone is re-planned at
- * least every `FULL_RUN_CAP_MS`.
+ * middleware in index.ts), calendar syncs, inbound mail and the daily crons
+ * that can actually move reminder or calendar schedules. A writer that is
+ * missed is caught by the cap: everyone is re-planned at least every
+ * `FULL_RUN_CAP_MS`.
  *
  * Fail-open everywhere: no binding, a DO error, or an unreadable state means
  * the cron runs as it did before the gate — every minute.
@@ -42,8 +45,9 @@ export const PUSH_HORIZON_MS = REMINDER_WINDOW_MS - REMINDER_MAX_LEAD_MINUTES * 
 /**
  * A calendar account due within this window is polled on the same wake as
  * the one that is due now, so polls cluster instead of each account waking
- * Neon on its own offset. Smaller than the shortest claim lease (Google's
- * 10 min) so a just-claimed account is never claimed again by the next look.
+ * Neon on its own offset. Smaller than the shortest claim lease (every
+ * provider's 30 min) so a just-claimed account is never claimed again by
+ * the next look.
  */
 export const CAL_PULL_MS = 5 * 60_000;
 
@@ -69,17 +73,30 @@ export function nextFullRunAt(nowMs: number): number {
   return at > nowMs + LEASE_MS ? at : at + WAKE_GRID_MS;
 }
 
+/**
+ * Next shared wake (D-268): the coming :00/:30, pulled forward by CAL_PULL_MS
+ * so a Notion poll lands on the same minute as that grid point's calendar
+ * claims, not five minutes later (which is exactly Neon's suspend timeout).
+ */
+export function nextGridWakeAt(nowMs: number): number {
+  const at = Math.floor((nowMs + WAKE_GRID_MS) / WAKE_GRID_MS) * WAKE_GRID_MS - CAL_PULL_MS;
+  return at > nowMs + LEASE_MS ? at : at + WAKE_GRID_MS;
+}
+
 export interface GateState {
   v: 1;
   pushNext: Record<string, number>;
   pushDirty: string[];
   pushAllAt: number;
   calNext: number;
+  /** false = skip Notion with no SQL; true / missing = poll (fail-open). */
+  hasNotion: boolean;
+  notionNext: number;
 }
 
 /** Fresh (or unreadable) state runs everything on the first tick. */
 export function emptyGateState(): GateState {
-  return { v: 1, pushNext: {}, pushDirty: [], pushAllAt: 0, calNext: 0 };
+  return { v: 1, pushNext: {}, pushDirty: [], pushAllAt: 0, calNext: 0, hasNotion: true, notionNext: 0 };
 }
 
 export interface TickPlan {
@@ -87,6 +104,8 @@ export interface TickPlan {
   push: "all" | string[] | null;
   /** Run calendar-dispatch this tick. */
   calendar: boolean;
+  /** Run the Notion poll this tick (only when the gate believes a source exists). */
+  notion: boolean;
   /** How far ahead calendar claims reach (clustering). */
   calendarPullMs: number;
 }
@@ -98,6 +117,8 @@ export interface GatePoke {
   all?: boolean;
   /** A calendar account was added, reconnected or synced — look at next_sync_at again. */
   calendar?: boolean;
+  /** A Notion source was connected — poll on the next tick, then the 30-minute grid. */
+  notion?: boolean;
 }
 
 export interface GateReport {
@@ -108,10 +129,12 @@ export interface GateReport {
   };
   /** Earliest `next_sync_at` (ms), or null when no account can be claimed. */
   calendar?: { next: number | null };
+  /** Whether `task_sources` had any Notion row. false → never open SQL for a poll. */
+  notion?: boolean;
 }
 
 export function isQuiet(plan: TickPlan): boolean {
-  return plan.push === null && !plan.calendar;
+  return plan.push === null && !plan.calendar && !plan.notion;
 }
 
 /** Decide one minute, and lease what it runs so a lost report retries rather than vanishes. */
@@ -137,7 +160,9 @@ export function planTick(state: GateState, nowMs: number): { plan: TickPlan; sta
   }
   const calendar = nowMs >= state.calNext - CAL_PULL_MS;
   if (calendar) next.calNext = nowMs + LEASE_MS + CAL_PULL_MS;
-  return { plan: { push, calendar, calendarPullMs: CAL_PULL_MS }, state: next };
+  const notion = state.hasNotion && nowMs >= state.notionNext;
+  if (notion) next.notionNext = nowMs + LEASE_MS;
+  return { plan: { push, calendar, notion, calendarPullMs: CAL_PULL_MS }, state: next };
 }
 
 export function applyPoke(state: GateState, poke: GatePoke): GateState {
@@ -147,6 +172,10 @@ export function applyPoke(state: GateState, poke: GatePoke): GateState {
     if (typeof user === "string" && user && !next.pushDirty.includes(user)) next.pushDirty.push(user);
   }
   if (poke.calendar) next.calNext = 0;
+  if (poke.notion) {
+    next.hasNotion = true;
+    next.notionNext = 0;
+  }
   return next;
 }
 
@@ -171,6 +200,12 @@ export function applyReport(state: GateState, report: GateReport, nowMs: number)
     // No claimable account: nothing to wake for until one is connected (a poke) or the cap.
     next.calNext = typeof at === "number" && Number.isFinite(at) ? at : nowMs + FULL_RUN_CAP_MS;
   }
+  if (typeof report.notion === "boolean") {
+    next.hasNotion = report.notion;
+    // No sources: do not even look again until a connect poke. Sources: the
+    // next shared wake, so the poll rides the calendar cluster (D-268).
+    next.notionNext = report.notion ? nextGridWakeAt(nowMs) : nowMs + FULL_RUN_CAP_MS;
+  }
   return next;
 }
 
@@ -183,6 +218,9 @@ function parseState(raw: unknown): GateState {
     pushDirty: Array.isArray(s.pushDirty) ? s.pushDirty.filter((u) => typeof u === "string") : [],
     pushAllAt: s.pushAllAt,
     calNext: s.calNext,
+    // Missing (a DO from before D-268): fail-open and poll once to learn.
+    hasNotion: typeof s.hasNotion === "boolean" ? s.hasNotion : true,
+    notionNext: typeof s.notionNext === "number" ? s.notionNext : 0,
   };
 }
 
@@ -287,7 +325,7 @@ export async function gateReport(env: Env, report: GateReport, nowMs: number): P
 
 /** Never throws, never blocks a response on failure: a lost poke is caught by the cap. */
 export async function gatePoke(env: Env, poke: GatePoke): Promise<void> {
-  if (!poke.all && !poke.calendar && !poke.users?.length) return;
+  if (!poke.all && !poke.calendar && !poke.notion && !poke.users?.length) return;
   try {
     await call(env, "/poke", poke);
   } catch (err) {
