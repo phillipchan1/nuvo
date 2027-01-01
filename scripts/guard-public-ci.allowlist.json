@@ -311,7 +311,7 @@
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "ios-init",
-      "sha256": "93d9c52c2851d043052e6b8e5175475392a20c9f33c4c97170caa97c50deb1e5"
+      "sha256": "a6b539975c5f3f1579965b92fc7a3037b68963658dd7ea948c877bd55dbf1db4"
     },
     {
       "file": "ios-release.yml",
